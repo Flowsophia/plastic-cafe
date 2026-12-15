@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+:root {
+  --background: #faf6f1;
+  --foreground: #3d2b1f;
+  --accent: #c17f4a;
+  --accent-light: #e8c9a8;
+  --card: #fffdf9;
+  --border: #e6d5c3;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-light: var(--accent-light);
+  --color-card: var(--card);
+  --color-border: var(--border);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+/* 따뜻한 카페 느낌의 부드러운 그림자 */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(61, 43, 31, 0.06);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  border-radius: 12px;
+  padding: 0.6rem 1.4rem;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.btn-primary:hover {
+  background: #a86b3c;
+  transform: translateY(-1px);
+}
