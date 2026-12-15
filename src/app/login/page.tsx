@@ -10,24 +10,23 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const router = useRouter()
- 
+  const supabase = createClient()
 
   const handleLogin = async (e: React.FormEvent) => {
-  e.preventDefault()
-  setLoading(true)
-  setMessage('')
+    e.preventDefault()
+    setLoading(true)
+    setMessage('')
 
-  const supabase = createClient()   // ← 이 줄을 추가하세요
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
 
-  if (error) {
-    setMessage(error.message)
-  } else {
-    router.push('/')
-    router.refresh()
+    if (error) {
+      setMessage(error.message)
+    } else {
+      router.push('/')
+      router.refresh()
+    }
+    setLoading(false)
   }
-  setLoading(false)
-}
 
   return (
     <div className="max-w-md mx-auto">
