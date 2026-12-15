@@ -17,6 +17,8 @@ const dict = {
     recent: '최근 이야기',
     views: '조회',
     comments: '댓글',
+    qa: '질문&답변',
+    tips: '노하우·팁',
   },
   en: {
     board: 'Board',
@@ -30,6 +32,8 @@ const dict = {
     recent: 'Recent stories',
     views: 'Views',
     comments: 'Comments',
+    qa: 'Q&A',
+    tips: 'Know-how',
   },
 } as const
 
