@@ -24,12 +24,13 @@ export default function PostDetailPage() {
 
   useEffect(() => {
     const load = async () => {
+      const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       setCurrentUser(user)
 
       // 조회수 증가
-      await supabase.rpc('increment_view', { post_id: id }).catch(() => {})
-
+      try { await supabase.rpc('increment_view', { post_id: id }) } catch {}
+      
       const { data: postData } = await supabase
         .from('posts')
         .select('*, categories(name)')
@@ -146,7 +147,7 @@ export default function PostDetailPage() {
         {youtubeId && (
           <div className="my-6 aspect-video">
             <iframe
-              src={`https://www.youtube.com/embed/${youtubeId}`}
+             src={`https://www.youtube.com/embed/${youtubeId}`}
               className="w-full h-full rounded-lg"
               allowFullScreen
             />
