@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 const levels = [
-  { id: 'expert', label: '전문가', hint: '경력증명, 자격증 등' },
-  { id: 'semi', label: '준전문가', hint: '교육·연수, 관련 업무 자료' },
-  { id: 'industry', label: '업종 종사자', hint: '재직증명, 사업자 자료' },
-  { id: 'student', label: '학생', hint: '학생증, 재학증명' },
+  { id: 'expert', label: '전문가', hint: '현장에서 오래 일하셨거나, 자격과 경력을 갖고 계신 분입니다. 해 오신 일을 편하게 알려 주세요.' },
+  { id: 'semi', label: '준전문가', hint: '교육이나 실무로 플라스틱을 익혀 가고 계신 분입니다. 배우신 내용이나 지금 하시는 일을 적어 주세요.' },
+  { id: 'industry', label: '업종 종사자', hint: '관련 회사에서 일하시거나 사업을 하시는 분입니다. 회사와 하시는 일을 짧게 소개해 주세요.' },
+  { id: 'student', label: '학생', hint: '학교에서 플라스틱을 공부하고 계신 분입니다. 공부하시는 분야를 짧게 적어 주셔도 됩니다.' },
 ]
 
 export default function SignupPage() {
@@ -30,13 +30,6 @@ export default function SignupPage() {
     setLoading(true)
     setMessage('')
     setIsError(false)
-
-    if (files.length === 0) {
-      setIsError(true)
-      setMessage('등급 확인 자료를 1개 이상 첨부해 주세요.')
-      setLoading(false)
-      return
-    }
 
     const supabase = createClient()
     const profile = {
@@ -98,13 +91,12 @@ export default function SignupPage() {
   }
 
   const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white text-[var(--foreground)]'
-  const selected = levels.find((item) => item.id === level)
 
   return (
     <div className="max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-2 text-center">회원가입</h1>
       <p className="text-sm text-center mb-6 text-[var(--foreground)]/70">
-        등급 자료를 보내 주시면 관리자가 검토한 뒤 승인합니다. 승인 전에는 게시판을 볼 수 없습니다.
+        아래 설명을 읽어 보시고 가장 가까운 등급을 골라 주세요. 승인 전에는 게시판을 볼 수 없습니다.
       </p>
       <form onSubmit={handleSignup} className="card p-6 space-y-6">
         <fieldset className="space-y-4">
@@ -151,6 +143,7 @@ export default function SignupPage() {
 
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-[var(--accent)]">등급</legend>
+          <p className="text-sm text-[var(--foreground)]/70">설명을 읽어 보시고, 자신에게 가장 가까운 곳을 골라 주세요.</p>
           {levels.map((item) => (
             <label key={item.id} className="flex items-start gap-2 text-sm">
               <input type="radio" name="level" value={item.id} checked={level === item.id} onChange={() => setLevel(item.id)} className="mt-1" />
@@ -158,8 +151,8 @@ export default function SignupPage() {
             </label>
           ))}
           <div>
-            <label className="block text-sm mb-1">확인 자료 ({selected?.hint})</label>
-            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFiles(Array.from(e.target.files || []))} className={field} required />
+            <label className="block text-sm mb-1">관련 자료가 있으면 첨부해 주세요. 없어도 됩니다.</label>
+            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFiles(Array.from(e.target.files || []))} className={field} />
           </div>
         </fieldset>
 
