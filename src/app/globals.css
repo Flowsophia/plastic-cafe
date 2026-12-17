@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf6f1;
-  --foreground: #3d2b1f;
-  --accent: #c17f4a;
-  --accent-light: #e8c9a8;
-  --card: #fffdf9;
-  --border: #e6d5c3;
+  --background: #f7f4ee;
+  --foreground: #1d3d66;
+  --accent: #1f7ed6;
+  --accent-light: #f2c14e;
+  --card: rgba(255, 252, 248, 0.9);
+  --border: rgba(160, 198, 230, 0.7);
 }
 
 @theme inline {
@@ -19,12 +19,10 @@
 }
 
 body {
-  background-color: #f3e6d4;
-  background-image:
-    radial-gradient(circle at 12% 8%, rgba(255, 248, 236, 0.95), transparent 28%),
-    radial-gradient(circle at 88% 0%, rgba(176, 196, 176, 0.45), transparent 32%),
-    radial-gradient(circle at 70% 88%, rgba(193, 127, 74, 0.16), transparent 36%),
-    linear-gradient(165deg, #f7efe4 0%, #f3e6d4 42%, #e7f0ea 100%);
+  background-color: #f4f7fb;
+  background-image: url("/cafe-bg.png");
+  background-size: cover;
+  background-position: center;
   background-attachment: fixed;
   color: var(--foreground);
   font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif;
@@ -35,11 +33,12 @@ body {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 2px 12px rgba(61, 43, 31, 0.06);
+  box-shadow: 0 8px 28px rgba(31, 90, 160, 0.12);
+  backdrop-filter: blur(6px);
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: linear-gradient(135deg, #1f7ed6, #14b3c7);
   color: white;
   border-radius: 12px;
   padding: 0.6rem 1.4rem;
@@ -48,6 +47,6 @@ body {
 }
 
 .btn-primary:hover {
-  background: #a86b3c;
+  background: linear-gradient(135deg, #1769b8, #0e9aaa);
   transform: translateY(-1px);
 }
