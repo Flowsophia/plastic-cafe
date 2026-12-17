@@ -81,7 +81,7 @@ export default function SignupPage() {
     })
 
     for (const file of files) {
-      const safeName = file.name.replace(/[^\w.\-가-힣]/g, '_')
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
       const path = `${data.user.id}/${Date.now()}_${safeName}`
       const { error: uploadError } = await supabase.storage.from('applications').upload(path, file)
       if (!uploadError) {
@@ -152,4 +152,24 @@ export default function SignupPage() {
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-[var(--accent)]">등급</legend>
           {levels.map((item) => (
-            <label key={item.id} className="flex 
+            <label key={item.id} className="flex items-start gap-2 text-sm">
+              <input type="radio" name="level" value={item.id} checked={level === item.id} onChange={() => setLevel(item.id)} className="mt-1" />
+              <span><strong>{item.label}</strong> · {item.hint}</span>
+            </label>
+          ))}
+          <div>
+            <label className="block text-sm mb-1">확인 자료 ({selected?.hint})</label>
+            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFiles(Array.from(e.target.files || []))} className={field} required />
+          </div>
+        </fieldset>
+
+        {message && (
+          <p className={`text-sm ${isError ? 'text-red-600' : 'text-green-700'}`}>{message}</p>
+        )}
+        <button type="submit" disabled={loading} className="w-full rounded-xl py-3 font-semibold" style={{ color: '#ffffff', background: 'linear-gradient(135deg, #1f7ed6, #14b3c7)' }}>
+          {loading ? '신청 중...' : '가입 신청'}
+        </button>
+      </form>
+    </div>
+  )
+}
