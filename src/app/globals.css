@@ -19,13 +19,18 @@
 }
 
 body {
-  background: var(--background);
+  background-color: #f3e6d4;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(255, 248, 236, 0.95), transparent 28%),
+    radial-gradient(circle at 88% 0%, rgba(176, 196, 176, 0.45), transparent 32%),
+    radial-gradient(circle at 70% 88%, rgba(193, 127, 74, 0.16), transparent 36%),
+    linear-gradient(165deg, #f7efe4 0%, #f3e6d4 42%, #e7f0ea 100%);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif;
   line-height: 1.6;
 }
 
-/* 따뜻한 카페 느낌의 부드러운 그림자 */
 .card {
   background: var(--card);
   border: 1px solid var(--border);
