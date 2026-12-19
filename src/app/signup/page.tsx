@@ -19,6 +19,7 @@ export default function SignupPage() {
   const [companyWebsite, setCompanyWebsite] = useState('')
   const [jobTitle, setJobTitle] = useState('')
   const [department, setDepartment] = useState('')
+  const [intro, setIntro] = useState('')
   const [level, setLevel] = useState('industry')
   const [files, setFiles] = useState<File[]>([])
   const [agree, setAgree] = useState(false)
@@ -45,6 +46,7 @@ export default function SignupPage() {
       company_website: companyWebsite.trim(),
       job_title: jobTitle.trim(),
       department: department.trim(),
+      intro: intro.trim(),
       member_level: level,
     }
 
@@ -70,6 +72,7 @@ export default function SignupPage() {
         company_website: profile.company_website || null,
         job_title: profile.job_title || null,
         department: profile.department || null,
+        intro: profile.intro || null,
         member_level: level,
         approved: false,
         agreed_terms: true,
@@ -81,11 +84,7 @@ export default function SignupPage() {
         const path = `${data.user.id}/${Date.now()}_${safeName}`
         const { error: uploadError } = await supabase.storage.from('applications').upload(path, file)
         if (!uploadError) {
-          await supabase.from('application_files').insert({
-            user_id: data.user.id,
-            file_path: path,
-            file_name: file.name,
-          })
+          await supabase.from('application_files').insert({ user_id: data.user.id, file_path: path, file_name: file.name })
         }
       }
     }
@@ -118,6 +117,11 @@ export default function SignupPage() {
             <div><label className="block text-sm mb-1">직급</label><input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={field} /></div>
             <div><label className="block text-sm mb-1">부서</label><input value={department} onChange={(e) => setDepartment(e.target.value)} className={field} /></div>
           </div>
+          <div>
+            <label className="block text-sm mb-1">간단한 소개 (500자 이내)</label>
+            <textarea value={intro} maxLength={500} rows={5} onChange={(e) => setIntro(e.target.value)} className={field} placeholder="플라스틱과 관련해 해 오신 일, 관심 분야를 짧게 적어 주세요." />
+            <p className="text-xs text-right mt-1">{intro.length}/500</p>
+          </div>
         </fieldset>
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-[var(--accent)]">등급</legend>
@@ -134,7 +138,7 @@ export default function SignupPage() {
         </fieldset>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" required />
-          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었고 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
+          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었고, 활동하지 않으면 이용이 제한될 수 있다는 점과 개인정보 보관에 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
         </label>
         {message && <p className={`text-sm ${isError ? 'text-red-600' : 'text-green-700'}`}>{message}</p>}
         <button type="submit" disabled={loading || !agree} className="w-full rounded-xl py-3 font-semibold" style={{ color: '#ffffff', background: agree ? 'linear-gradient(135deg, #1f7ed6, #14b3c7)' : '#9ca3af' }}>
