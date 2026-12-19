@@ -10,6 +10,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
   const { t, lang, toggle } = useI18n()
   const [loggedIn, setLoggedIn] = useState(false)
   const [canCalc, setCanCalc] = useState(false)
+  const [canStudy, setCanStudy] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -17,12 +18,14 @@ function Chrome({ children }: { children: React.ReactNode }) {
       if (!userId) {
         setLoggedIn(false)
         setCanCalc(false)
+        setCanStudy(false)
         return
       }
       setLoggedIn(true)
       const { data: profile } = await supabase.from('profiles').select('member_level, is_admin, approved').eq('id', userId).single()
       const rank = rankOf[profile?.member_level || ''] || 0
       setCanCalc(!!profile?.is_admin || (!!profile?.approved && rank >= 2))
+      setCanStudy(!!profile?.is_admin || !!profile?.approved)
     }
     supabase.auth.getUser().then(({ data }) => load(data.user?.id))
     const { data } = supabase.auth.onAuthStateChange((_event, session) => load(session?.user?.id))
@@ -40,9 +43,12 @@ function Chrome({ children }: { children: React.ReactNode }) {
       <header className="border-b border-[var(--border)] bg-[var(--card)]/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <a href="/" className="text-xl font-bold text-[var(--accent)]">Plastic Cafe</a>
-          <nav className="flex items-center gap-4 text-sm">
+          <nav className="flex items-center gap-4 text-sm flex-wrap">
             <a href="/posts" className="hover:text-[var(--accent)]">{t.board}</a>
             <a href="/posts/new" className="hover:text-[var(--accent)]">{t.write}</a>
+            {canStudy && <a href="/news" className="hover:text-[var(--accent)]">{lang === 'ko' ? '뉴스' : 'News'}</a>}
+            {canStudy && <a href="/papers" className="hover:text-[var(--accent)]">{lang === 'ko' ? '논문' : 'Papers'}</a>}
+            <a href="/experts" className="hover:text-[var(--accent)]">{lang === 'ko' ? '전문가' : 'Experts'}</a>
             {canCalc && <a href="/calc" className="hover:text-[var(--accent)]">{lang === 'ko' ? '계산기' : 'Calc'}</a>}
             <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>
             <a href="/profile" className="hover:text-[var(--accent)]">{t.profile}</a>
