@@ -1,28 +1,66 @@
 'use client'
 
-import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
 import { useI18n } from '@/lib/i18n'
+
+const notices = [
+  '자료를 보려면 로그인이 필요합니다.',
+  '등급에 따라 열리는 자료가 다릅니다.',
+]
+const fields = ['수지·소재', '성형·가공', '코팅·라미', '재활용', '금형·설비']
 
 export default function Home() {
   const { t } = useI18n()
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [boards, setBoards] = useState<string[]>([])
+  const [posts, setPosts] = useState<string[]>([])
+  const [news, setNews] = useState<string[]>([])
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data }) => setLoggedIn(!!data.user))
+    supabase.rpc('home_teasers').then(({ data }) => {
+      if (!data) return
+      setBoards((data.boards || []).map((item: { name: string }) => item.name))
+      setPosts((data.posts || []).map((item: { title: string }) => item.title))
+      setNews((data.news || []).map((item: { title: string }) => item.title))
+    })
+  }, [])
+
+  const href = (path: string) => (loggedIn ? path : '/login')
 
   return (
-    <div className="space-y-8">
-      <section className="card p-8 md:p-10 max-w-2xl">
-        <p className="text-sm tracking-wide text-[var(--accent)] mb-3">Plastic Cafe</p>
-        <h1 className="text-3xl md:text-4xl font-bold mb-4">플라스틱을 이야기하는 자리</h1>
-        <p className="text-[var(--foreground)]/75 mb-6">
-          {t.intro1}<br />
-          {t.intro2}
-        </p>
-        <Link href="/posts" className="btn-primary inline-block">{t.board}</Link>
+    <div className="space-y-6 max-w-3xl">
+      <section className="card p-8">
+        <p className="text-sm text-[var(--accent)] mb-3">Plastic Cafe</p>
+        <h1 className="text-3xl font-bold mb-4">플라스틱을 이야기하는 자리</h1>
+        <p className="mb-6">{t.intro1}<br />{t.intro2}</p>
+        <a href={href('/posts')} className="btn-primary inline-block">{loggedIn ? t.board : '로그인하고 보기'}</a>
       </section>
 
-      <section className="card p-6 max-w-2xl">
-        <h2 className="text-xl font-semibold mb-2">실제 글은 게시판에 있습니다</h2>
-        <p className="text-sm text-[var(--foreground)]/70">
-          회원들이 쓴 글은 게시판에서 볼 수 있습니다.
-        </p>
+      <section className="card p-6">
+        <h2 className="font-semibold mb-3">알림</h2>
+        {notices.map((item) => <p key={item} className="text-sm mb-2">{item}</p>)}
+      </section>
+
+      <section className="card p-6">
+        <h2 className="font-semibold mb-3">게시판</h2>
+        <div className="flex gap-2 mb-4">{boards.map((name) => <span key={name} className="text-sm border rounded-full px-3 py-1">{name}</span>)}</div>
+        {posts.map((title) => <a key={title} href={href('/posts')} className="block text-sm py-1 hover:text-[var(--accent)]">{title}</a>)}
+      </section>
+
+      <section className="card p-6">
+        <h2 className="font-semibold mb-3">뉴스</h2>
+        {news.map((title) => <a key={title} href={href('/news')} className="block text-sm py-1 hover:text-[var(--accent)]">{title}</a>)}
+      </section>
+
+      <section className="card p-6">
+        <h2 className="font-semibold mb-3">전문가 분야</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {fields.map((name) => <a key={name} href={href('/experts')} className="border rounded-xl px-3 py-3 text-sm">{name}</a>)}
+        </div>
+        {!loggedIn && <p className="text-xs mt-3">분야를 눌러 내용을 보려면 로그인하세요. 사람 이름은 여기에 나오지 않습니다.</p>}
       </section>
     </div>
   )
