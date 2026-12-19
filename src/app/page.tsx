@@ -9,6 +9,7 @@ const notices = [
   '등급에 따라 열리는 자료가 다릅니다.',
 ]
 const fields = ['수지·소재', '성형·가공', '코팅·라미', '재활용', '금형·설비']
+const calcItems = ['코어 치수', '수지·라미 두께', '코팅', '권취 길이와 지름']
 
 export default function Home() {
   const { t } = useI18n()
@@ -53,6 +54,15 @@ export default function Home() {
       <section className="card p-6">
         <h2 className="font-semibold mb-3">뉴스</h2>
         {news.map((title) => <a key={title} href={href('/news')} className="block text-sm py-1 hover:text-[var(--accent)]">{title}</a>)}
+      </section>
+
+      <section className="card p-6">
+        <h2 className="font-semibold mb-3">계산기</h2>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {calcItems.map((name) => <span key={name} className="text-sm border rounded-full px-3 py-1">{name}</span>)}
+        </div>
+        <a href={href('/calc')} className="btn-primary inline-block">{loggedIn ? '계산기 열기' : '가입하고 계산기 보기'}</a>
+        {!loggedIn && <p className="text-xs mt-3">계산 화면은 가입한 회원만 볼 수 있습니다.</p>}
       </section>
 
       <section className="card p-6">
