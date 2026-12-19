@@ -71,7 +71,7 @@ export default function CalcPage() {
   const [solventRatio, setSolventRatio] = useState('0')
   const [dryGsm, setDryGsm] = useState('2.5')
   const [coatSg, setCoatSg] = useState('1.15')
-  const [useCoat, setUseCoat] = useState(true)
+  const [useCoat, setUseCoat] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -122,11 +122,9 @@ export default function CalcPage() {
           <button key={id} type="button" onClick={() => setField(id)} className="px-3 py-2 rounded-xl border text-sm" style={field === id ? { background: '#1f7ed6', color: '#fff' } : undefined}>{label}</button>
         ))}
       </div>
-
       {field === 'core' && (
         <section className="card p-6 space-y-3">
           <h2 className="font-semibold">코어</h2>
-          <p className="text-sm">3인치 내경 76.2 mm, 6인치 내경 152.4 mm. 두께를 넣으면 외경이 자동으로 나옵니다.</p>
           <div className="flex flex-wrap gap-2">
             {([['3', '3인치'], ['6', '6인치'], ['manual', '기타 코어']] as const).map(([id, label]) => (
               <button key={id} type="button" onClick={() => { setCoreKind(id); setWall(id === '6' ? '8' : '7') }} className="px-3 py-1 rounded-full border text-sm" style={coreKind === id ? { background: '#1f7ed6', color: '#fff' } : undefined}>{label}</button>
@@ -143,7 +141,6 @@ export default function CalcPage() {
           )}
         </section>
       )}
-
       {field === 'film' && (
         <section className="card p-6 space-y-3">
           <h2 className="font-semibold">수지와 라미네이션</h2>
@@ -168,13 +165,13 @@ export default function CalcPage() {
           <button type="button" className="text-sm text-[var(--accent)]" onClick={() => setLayers((prev) => [...prev, { id: String(Date.now()), material: '접착제', thick: '2.5', sg: '1.15' }])}>층 추가</button>
         </section>
       )}
-
       {field === 'coat' && (
         <section className="card p-6 space-y-3">
           <h2 className="font-semibold">코팅</h2>
           <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setUseCoat(false)} className="px-3 py-1 rounded-full border text-sm" style={!useCoat ? { background: '#1d3d66', color: '#fff' } : undefined}>코팅 없음</button>
             {([['extrusion', '압출코팅'], ['solventless', '무용제'], ['solvent', '용제형']] as const).map(([id, label]) => (
-              <button key={id} type="button" onClick={() => { setProcess(id); setWithSolvent(id === 'solvent'); if (id !== 'solvent') setSolventRatio('0'); if (id === 'extrusion') { setParts(1); setSolidA('100') } }} className="px-3 py-1 rounded-full border text-sm" style={process === id ? { background: '#1f7ed6', color: '#fff' } : undefined}>{label}</button>
+              <button key={id} type="button" onClick={() => { setUseCoat(true); setProcess(id); setWithSolvent(id === 'solvent'); if (id !== 'solvent') setSolventRatio('0'); if (id === 'extrusion') { setParts(1); setSolidA('100') } }} className="px-3 py-1 rounded-full border text-sm" style={useCoat && process === id ? { background: '#1f7ed6', color: '#fff' } : undefined}>{label}</button>
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -200,7 +197,6 @@ export default function CalcPage() {
           </div>
         </section>
       )}
-
       {field === 'roll' && (
         <section className="card p-6 space-y-3">
           <h2 className="font-semibold">권취</h2>
@@ -214,9 +210,10 @@ export default function CalcPage() {
             {ask === 'diameter' ? <label className="text-sm">길이 m<input className={box} value={length} onChange={(e) => setLength(e.target.value)} /></label> : <label className="text-sm">지름 mm<input className={box} value={diameter} onChange={(e) => setDiameter(e.target.value)} /></label>}
           </div>
           <div className="rounded-xl bg-white/80 p-4">
-            <p>코어 외경 {coreOd.toFixed(1)} mm · 총 두께 {totalThick.toFixed(1)} μm · 평량 {totalGsm.toFixed(1)} g/m²</p>
+            <p>코어 외경 {coreOd.toFixed(1)} mm · 총 두께 {totalThick.toFixed(1)} μm · 평량 {totalGsm.toFixed(1)} g/m² · {useCoat ? '코팅 포함' : '코팅 없음'}</p>
             {ask === 'diameter' ? <p className="text-xl font-bold mt-2">권취 지름 {rewindD.toFixed(1)} mm</p> : <p className="text-xl font-bold mt-2">권취 길이 {rewindL.toFixed(1)} m</p>}
             <p className="text-xl font-bold">제품 중량 {weight.toFixed(2)} kg</p>
+            <p className="mt-1">감는 시간 {num(speed) > 0 ? (usedLength / num(speed)).toFixed(1) : '-'}분</p>
           </div>
         </section>
       )}
