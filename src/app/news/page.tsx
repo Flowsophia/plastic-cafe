@@ -3,11 +3,18 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Digest = { id: string; title: string; summary: string; published_on: string; source_name: string | null; source_url: string | null }
+type Digest = { id: string; title: string; summary: string; published_on: string; source_name: string | null }
+type PostHit = { id: string; title: string }
+type WorldHit = { title: string; url: string; source: string }
 
 export default function NewsPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null)
   const [rows, setRows] = useState<Digest[]>([])
+  const [posts, setPosts] = useState<PostHit[]>([])
+  const [world, setWorld] = useState<WorldHit[]>([])
+  const [note, setNote] = useState('')
+  const [q, setQ] = useState('')
+  const [show, setShow] = useState(20)
 
   useEffect(() => {
     const supabase = createClient()
@@ -17,10 +24,33 @@ export default function NewsPage() {
       const ok = !!profile?.is_admin || !!profile?.approved
       setAllowed(ok)
       if (!ok) return
-      const { data: news } = await supabase.from('news_digests').select('id, title, summary, published_on, source_name, source_url').order('published_on', { ascending: false })
+      const { data: news } = await supabase.from('news_digests').select('id, title, summary, published_on, source_name').order('published_on', { ascending: false })
       setRows(news || [])
     })
   }, [])
+
+  const search = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const word = q.trim()
+    setPosts([])
+    setWorld([])
+    setNote('')
+    if (word.length < 2) return
+    const supabase = createClient()
+    const safe = word.replace(/[%_,.()]/g, ' ')
+    const { data } = await supabase.from('posts').select('id, title').or(`title.ilike.%${safe}%,content.ilike.%${safe}%`).limit(8)
+    setPosts(data || [])
+    const res = await fetch('/api/news-search?q=' + encodeURIComponent(word))
+    const json = await res.json()
+    setWorld(json.items || [])
+    setNote(json.note || '')
+  }
+
+  const siteNews = rows.filter((row) => {
+    const word = q.trim()
+    if (!word) return true
+    return [row.title, row.summary, row.source_name].join(' ').includes(word)
+  })
 
   if (allowed === null) return <p className="text-center py-10">확인 중...</p>
   if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">플라스틱 뉴스</h1><p>승인된 학생부터 볼 수 있습니다.</p></div>
@@ -28,15 +58,37 @@ export default function NewsPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">플라스틱 뉴스</h1>
-      <p className="text-sm">매체별 최신 소식을 제목과 요약으로 올립니다. 원문 저작권은 각 매체에 있습니다.</p>
-      {rows.map((row) => (
-        <article key={row.id} className="card p-6">
-          <p className="text-sm text-[var(--accent)]">{row.published_on} · {row.source_name}</p>
-          <h2 className="text-xl font-semibold mt-1">{row.title}</h2>
-          <p className="mt-3 leading-7">{row.summary}</p>
-          {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="inline-block mt-3 text-sm text-[var(--accent)]">원문 보기</a>}
-        </article>
-      ))}
+      <form onSubmit={search} className="flex gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="한글 또는 영어로 검색" className="flex-1 px-3 py-2 border border-[var(--border)] rounded-lg bg-white" />
+        <button className="btn-primary" style={{ color: '#fff' }}>검색</button>
+      </form>
+      <section className="card p-4">
+        <h2 className="font-semibold mb-2">이 사이트에 올린 뉴스</h2>
+        {siteNews.slice(0, show).map((row) => (
+          <a key={row.id} href={'/news/' + row.id} className="flex justify-between gap-4 py-2 border-b border-[var(--border)] text-sm">
+            <span>{row.title}</span>
+            <span className="shrink-0 text-[var(--foreground)]/60">{row.published_on}</span>
+          </a>
+        ))}
+        {siteNews.length > show && <button type="button" className="text-sm mt-3 text-[var(--accent)]" onClick={() => setShow((n) => n + 20)}>더 보기</button>}
+      </section>
+      {posts.length > 0 && (
+        <section className="card p-4">
+          <h2 className="font-semibold mb-2">이 사이트 게시글</h2>
+          {posts.map((post) => <a key={post.id} href={'/posts/' + post.id} className="block py-2 text-sm">{post.title}</a>)}
+        </section>
+      )}
+      {(world.length > 0 || note) && (
+        <section className="card p-4">
+          <h2 className="font-semibold mb-2">해외 최신 제목</h2>
+          {note && <p className="text-sm mb-2">{note}</p>}
+          {world.map((item) => (
+            <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="block py-2 text-sm">
+              {item.title}<span className="text-[var(--foreground)]/60"> · {item.source}</span>
+            </a>
+          ))}
+        </section>
+      )}
     </div>
   )
 }
