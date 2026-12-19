@@ -62,7 +62,10 @@ function Chrome({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="max-w-5xl mx-auto px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--border)] mt-16 py-8 text-center text-sm text-[var(--foreground)]/60">Plastic Cafe · {t.footer}</footer>
+      <footer className="border-t border-[var(--border)] mt-16 py-8 text-center text-sm text-[var(--foreground)]/60 space-y-2">
+        <p>Plastic Cafe · {t.footer}</p>
+        <p className="max-w-3xl mx-auto px-4">www.plastic.pe.kr의 글, 요약, 계산 화면, 회원 자료는 무단 수집·복제·배포·자동 스크랩을 금합니다. 뉴스 원문의 저작권은 각 매체에 있으며, 본 사이트는 출처를 밝힌 요약만 제공합니다.</p>
+      </footer>
     </>
   )
 }
