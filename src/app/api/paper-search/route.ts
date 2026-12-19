@@ -43,10 +43,14 @@ export async function GET(request: NextRequest) {
 
   const english = await toEnglish(q)
   const params = new URLSearchParams({
-    query: source && source !== 'Google Scholar' ? `${english} ${source}` : english,
-    rows: '12',
+    query: english,
+    rows: '8',
     select: 'title,author,issued,URL,container-title,abstract',
+    sort: 'published',
+    order: 'desc',
   })
+  if (source && source !== 'Google Scholar') params.set('filter', 'container-title:' + source)
+
   const res = await fetch('https://api.crossref.org/works?' + params, {
     headers: { 'User-Agent': 'PlasticCafe/1.0 (mailto:asiafield@msn.com)' },
     signal: AbortSignal.timeout(12000),
@@ -54,10 +58,9 @@ export async function GET(request: NextRequest) {
   if (!res.ok) return NextResponse.json({ english, items: [], note: '논문 목록을 가져오지 못했습니다. 잠시 뒤 다시 검색하세요.' })
 
   const data = await res.json()
-  const want = source.toLowerCase()
   const items = (data.message.items || []).flatMap((item: { title?: string[]; author?: { family?: string }[]; issued?: { 'date-parts'?: number[][] }; URL?: string; 'container-title'?: string[]; abstract?: string }) => {
     const journal = (item['container-title'] || [])[0] || ''
-    if (want && want !== 'google scholar' && !journal.toLowerCase().includes(want)) return []
+    if (source && source !== 'Google Scholar' && journal.toLowerCase() !== source.toLowerCase()) return []
     const abstract = plain(item.abstract || '')
     return [{
       title: (item.title || [])[0] || '',
@@ -67,13 +70,13 @@ export async function GET(request: NextRequest) {
       abstract: abstract.length > 500 ? abstract.slice(0, 500) + '…' : abstract,
       url: item.URL || '',
     }]
-  }).filter((item: { title: string }) => item.title).slice(0, 8)
+  }).filter((item: { title: string }) => item.title)
 
   return NextResponse.json({
     english,
     items,
     note: items.length
-      ? `한글은 영문 “${english}”으로 바꿔 찾았습니다. 아래에 보이는 것은 제목과 공개 초록이며, 논문 전문은 원문 링크에 있습니다.`
-      : `영문 “${english}”으로 찾았지만 이 학술지에서 맞는 논문이 없습니다. 다른 단어로 다시 검색하세요.`,
+      ? `한글은 영문 “${english}”으로 바꿔, ${source || '전체 학술지'}에서만 찾았습니다. 제목과 공개 초록만 보여 주고 논문 전문은 원문 링크에 있습니다.`
+      : `영문 “${english}”으로 ${source || '전체'}에서 찾았지만 맞는 논문이 없습니다.`,
   })
 }
