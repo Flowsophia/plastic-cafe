@@ -1,9 +1,39 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
 import { LanguageProvider, useI18n } from '@/lib/i18n'
+
+const rankOf: Record<string, number> = { student: 1, industry: 2, semi: 3, expert: 4 }
 
 function Chrome({ children }: { children: React.ReactNode }) {
   const { t, lang, toggle } = useI18n()
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [canCalc, setCanCalc] = useState(false)
+
+  useEffect(() => {
+    const supabase = createClient()
+    const load = async (userId?: string) => {
+      if (!userId) {
+        setLoggedIn(false)
+        setCanCalc(false)
+        return
+      }
+      setLoggedIn(true)
+      const { data: profile } = await supabase.from('profiles').select('member_level, is_admin, approved').eq('id', userId).single()
+      const rank = rankOf[profile?.member_level || ''] || 0
+      setCanCalc(!!profile?.is_admin || (!!profile?.approved && rank >= 2))
+    }
+    supabase.auth.getUser().then(({ data }) => load(data.user?.id))
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => load(session?.user?.id))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const logout = async () => {
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    window.location.href = '/'
+  }
 
   return (
     <>
@@ -13,27 +43,24 @@ function Chrome({ children }: { children: React.ReactNode }) {
           <nav className="flex items-center gap-4 text-sm">
             <a href="/posts" className="hover:text-[var(--accent)]">{t.board}</a>
             <a href="/posts/new" className="hover:text-[var(--accent)]">{t.write}</a>
+            {canCalc && <a href="/calc" className="hover:text-[var(--accent)]">{lang === 'ko' ? '계산기' : 'Calc'}</a>}
             <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>
             <a href="/profile" className="hover:text-[var(--accent)]">{t.profile}</a>
-            <a href="/login" className="hover:text-[var(--accent)]">{t.login}</a>
-            <button type="button" onClick={toggle} className="border border-[var(--border)] rounded-full px-3 py-1 text-xs">
-              {lang === 'ko' ? 'EN' : '한글'}
-            </button>
+            {loggedIn ? (
+              <button type="button" onClick={logout} className="hover:text-[var(--accent)]">{lang === 'ko' ? '로그아웃' : 'Log out'}</button>
+            ) : (
+              <a href="/login" className="hover:text-[var(--accent)]">{t.login}</a>
+            )}
+            <button type="button" onClick={toggle} className="border border-[var(--border)] rounded-full px-3 py-1 text-xs">{lang === 'ko' ? 'EN' : '한글'}</button>
           </nav>
         </div>
       </header>
       <main className="max-w-5xl mx-auto px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--border)] mt-16 py-8 text-center text-sm text-[var(--foreground)]/60">
-        Plastic Cafe · {t.footer}
-      </footer>
+      <footer className="border-t border-[var(--border)] mt-16 py-8 text-center text-sm text-[var(--foreground)]/60">Plastic Cafe · {t.footer}</footer>
     </>
   )
 }
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
-  return (
-    <LanguageProvider>
-      <Chrome>{children}</Chrome>
-    </LanguageProvider>
-  )
+  return <LanguageProvider><Chrome>{children}</Chrome></LanguageProvider>
 }
