@@ -44,14 +44,14 @@ function Chrome({ children }: { children: React.ReactNode }) {
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <a href="/" className="text-xl font-bold text-[var(--accent)]">Plastic Cafe</a>
           <nav className="flex items-center gap-4 text-sm flex-wrap">
-            <a href="/posts" className="hover:text-[var(--accent)]">{t.board}</a>
-            <a href="/posts/new" className="hover:text-[var(--accent)]">{t.write}</a>
+            {loggedIn && <a href="/posts" className="hover:text-[var(--accent)]">{t.board}</a>}
+            {loggedIn && <a href="/posts/new" className="hover:text-[var(--accent)]">{t.write}</a>}
             {canStudy && <a href="/news" className="hover:text-[var(--accent)]">{lang === 'ko' ? '뉴스' : 'News'}</a>}
             {canStudy && <a href="/papers" className="hover:text-[var(--accent)]">{lang === 'ko' ? '논문' : 'Papers'}</a>}
-            <a href="/experts" className="hover:text-[var(--accent)]">{lang === 'ko' ? '전문가' : 'Experts'}</a>
+            {loggedIn && <a href="/experts" className="hover:text-[var(--accent)]">{lang === 'ko' ? '전문가' : 'Experts'}</a>}
             {canCalc && <a href="/calc" className="hover:text-[var(--accent)]">{lang === 'ko' ? '계산기' : 'Calc'}</a>}
-            <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>
-            <a href="/profile" className="hover:text-[var(--accent)]">{t.profile}</a>
+            {loggedIn && <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>}
+            {loggedIn && <a href="/profile" className="hover:text-[var(--accent)]">{t.profile}</a>}
             {loggedIn ? (
               <button type="button" onClick={logout} className="hover:text-[var(--accent)]">{lang === 'ko' ? '로그아웃' : 'Log out'}</button>
             ) : (
