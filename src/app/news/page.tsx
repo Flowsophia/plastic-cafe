@@ -6,6 +6,9 @@ import { createClient } from '@/lib/supabase/client'
 type Digest = { id: string; title: string; summary: string; published_on: string; source_name: string | null; audience: string | null }
 type PostHit = { id: string; title: string }
 type WorldHit = { title: string; url: string; source: string }
+type Draft = { title: string; sourceName: string; sourceUrl: string; summary: string }
+
+const empty: Draft = { title: '', sourceName: '', sourceUrl: '', summary: '' }
 
 export default function NewsPage() {
   const [ready, setReady] = useState(false)
@@ -17,11 +20,10 @@ export default function NewsPage() {
   const [note, setNote] = useState('')
   const [q, setQ] = useState('')
   const [show, setShow] = useState(20)
-  const [title, setTitle] = useState('')
-  const [sourceName, setSourceName] = useState('')
-  const [sourceUrl, setSourceUrl] = useState('')
-  const [summary, setSummary] = useState('')
-  const [message, setMessage] = useState('')
+  const [adminDraft, setAdminDraft] = useState<Draft>(empty)
+  const [expertDraft, setExpertDraft] = useState<Draft>(empty)
+  const [adminMessage, setAdminMessage] = useState('')
+  const [expertMessage, setExpertMessage] = useState('')
 
   const load = async () => {
     const supabase = createClient()
@@ -62,53 +64,36 @@ export default function NewsPage() {
     setNote(json.note || '')
   }
 
-  const addNews = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const save = async (audience: 'admin' | 'expert', draft: Draft) => {
     const supabase = createClient()
     const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) return
-    const audience = isAdmin && !isExpert ? 'admin' : isAdmin ? 'admin' : 'expert'
+    if (!auth.user) return '로그인이 필요합니다.'
     const { error } = await supabase.from('news_digests').insert({
-      title: title.trim(),
-      summary: summary.trim(),
-      source_name: sourceName.trim() || null,
-      source_url: sourceUrl.trim() || null,
+      title: draft.title.trim(),
+      summary: draft.summary.trim(),
+      source_name: draft.sourceName.trim() || null,
+      source_url: draft.sourceUrl.trim() || null,
       published_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }),
-      audience: isExpert && !isAdmin ? 'expert' : audience,
+      audience,
       user_id: auth.user.id,
     })
-    setMessage(error ? error.message : '올렸습니다.')
-    if (!error) {
-      setTitle('')
-      setSourceName('')
-      setSourceUrl('')
-      setSummary('')
-      await load()
-    }
+    if (error) return error.message
+    await load()
+    return ''
   }
 
-  const postAsExpert = async (event: React.FormEvent) => {
+  const addAdmin = async (event: React.FormEvent) => {
     event.preventDefault()
-    const supabase = createClient()
-    const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) return
-    const { error } = await supabase.from('news_digests').insert({
-      title: title.trim(),
-      summary: summary.trim(),
-      source_name: sourceName.trim() || null,
-      source_url: sourceUrl.trim() || null,
-      published_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }),
-      audience: 'expert',
-      user_id: auth.user.id,
-    })
-    setMessage(error ? error.message : '전문가 뉴스로 올렸습니다.')
-    if (!error) {
-      setTitle('')
-      setSourceName('')
-      setSourceUrl('')
-      setSummary('')
-      await load()
-    }
+    const error = await save('admin', adminDraft)
+    setAdminMessage(error || '관리자 뉴스로 올렸습니다.')
+    if (!error) setAdminDraft(empty)
+  }
+
+  const addExpert = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const error = await save('expert', expertDraft)
+    setExpertMessage(error || '전문가 뉴스로 올렸습니다.')
+    if (!error) setExpertDraft(empty)
   }
 
   const visible = rows.filter((row) => {
@@ -120,9 +105,6 @@ export default function NewsPage() {
   const expertNews = visible.filter((row) => row.audience === 'expert')
   const web = encodeURIComponent(q || 'plastic')
   const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white'
-
-  if (!ready) return <p className="text-center py-10">확인 중...</p>
-  if (!isAdmin && !isExpert) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">플라스틱 뉴스</h1><p>관리자 뉴스와 전문가 뉴스는 해당 등급만 볼 수 있습니다.</p></div>
 
   const list = (items: Digest[]) => (
     <>
@@ -136,6 +118,18 @@ export default function NewsPage() {
       {items.length === 0 && <p className="text-sm">아직 없습니다.</p>}
     </>
   )
+
+  const fields = (draft: Draft, setDraft: (next: Draft) => void) => (
+    <>
+      <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="제목" className={field} required />
+      <input value={draft.sourceName} onChange={(e) => setDraft({ ...draft, sourceName: e.target.value })} placeholder="출처 이름" className={field} />
+      <input value={draft.sourceUrl} onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })} placeholder="https:// 원문 주소" className={field} />
+      <textarea value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} placeholder="직접 정리한 짧은 사실. 원문 번역은 올리지 마세요." rows={4} className={field} required />
+    </>
+  )
+
+  if (!ready) return <p className="text-center py-10">확인 중...</p>
+  if (!isAdmin && !isExpert) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">플라스틱 뉴스</h1><p>관리자 뉴스와 전문가 뉴스는 해당 등급만 볼 수 있습니다.</p></div>
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
@@ -151,27 +145,29 @@ export default function NewsPage() {
       </div>
 
       {isAdmin && (
-        <section className="card p-4">
-          <h2 className="font-semibold mb-2">관리자만 보는 뉴스</h2>
+        <section className="card p-4 space-y-4">
+          <h2 className="font-semibold">관리자만 보는 뉴스</h2>
           {list(adminNews)}
+          <form onSubmit={addAdmin} className="space-y-3 border-t border-[var(--border)] pt-4">
+            <h3 className="font-semibold">관리자 뉴스 올리기</h3>
+            {fields(adminDraft, setAdminDraft)}
+            {adminMessage && <p className="text-sm">{adminMessage}</p>}
+            <button className="btn-primary" style={{ color: '#fff' }}>관리자 뉴스 올리기</button>
+          </form>
         </section>
       )}
 
-      <section className="card p-4">
-        <h2 className="font-semibold mb-2">전문가가 올린 뉴스</h2>
+      <section className="card p-4 space-y-4">
+        <h2 className="font-semibold">전문가가 올린 뉴스</h2>
         {list(expertNews)}
+        <form onSubmit={addExpert} className="space-y-3 border-t border-[var(--border)] pt-4">
+          <h3 className="font-semibold">전문가 뉴스 올리기</h3>
+          <p className="text-xs text-[var(--foreground)]/60">이 칸은 전문가 뉴스입니다. 관리자 뉴스와 따로 저장됩니다.</p>
+          {fields(expertDraft, setExpertDraft)}
+          {expertMessage && <p className="text-sm">{expertMessage}</p>}
+          <button className="btn-primary" style={{ color: '#fff' }}>전문가 뉴스 올리기</button>
+        </form>
       </section>
-
-      <form onSubmit={isAdmin ? addNews : postAsExpert} className="card p-4 space-y-3">
-        <h2 className="font-semibold">{isAdmin ? '관리자 뉴스 올리기' : '내가 공유할 뉴스'}</h2>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="제목" className={field} required />
-        <input value={sourceName} onChange={(e) => setSourceName(e.target.value)} placeholder="출처 이름" className={field} />
-        <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https:// 원문 주소" className={field} />
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="직접 정리한 짧은 사실. 원문 번역은 올리지 마세요." rows={4} className={field} required />
-        {isAdmin && <p className="text-xs">이 글은 관리자만 봅니다. 전문가 칸에 올리려면 전문가 계정으로 작성하세요.</p>}
-        {message && <p className="text-sm">{message}</p>}
-        <button className="btn-primary" style={{ color: '#fff' }}>올리기</button>
-      </form>
 
       {posts.length > 0 && (
         <section className="card p-4">
