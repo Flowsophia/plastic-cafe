@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Profile = { id: string; nickname?: string | null; full_name?: string | null; phone?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; intro?: string | null; member_level?: string | null; approved?: boolean | null; is_admin?: boolean | null; created_at?: string | null }
+type Profile = { id: string; nickname?: string | null; full_name?: string | null; phone?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; intro?: string | null; member_level?: string | null; approved?: boolean | null; is_admin?: boolean | null; created_at?: string | null; login_email?: string | null; contact_email?: string | null }
 type Post = { id: string; title: string; created_at: string; view_count: number | null; like_count: number | null; user_id: string }
 type Visit = { id: string; visited_at: string; ip: string | null; country_header: string | null; city: string | null; path: string | null; timezone: string | null; referrer: string | null }
 type Task = { id: string; body: string; done: boolean; created_at: string }
@@ -15,21 +15,35 @@ const levels = [
   { id: 'expert', name: '전문가' },
 ]
 const levelName = (id?: string | null) => levels.find((item) => item.id === id)?.name || '미정'
+const reasons = [
+  { id: 'quiet', title: '오랜 기간 방문이 없음', text: '오랫동안 카페에 들어오지 않으셔서, 회원 자리를 정중히 정리하게 되었습니다.' },
+  { id: 'inactive', title: '활동이 이어지지 않음', text: '가입 이후 글과 대화가 이어지지 않아, 이번에는 회원 자격을 거두게 되었습니다. 부족하다는 뜻이 아니라, 활동 중인 회원 위주로 자리를 두기로 한 것입니다.' },
+  { id: 'unverified', title: '등급 자료가 확인되지 않음', text: '등급을 확인하는 데 필요한 자료가 확인되지 않아, 이번 가입을 더 진행하지 못하게 되었습니다.' },
+  { id: 'rules', title: '운영 약속을 지키기 어려움', text: '카페의 운영 약속을 함께 지키기 어려운 상황이 확인되어, 회원 자격을 정중히 종료합니다.' },
+  { id: 'request', title: '본인 요청', text: '요청하신 대로 회원 가입을 취소했습니다. 이용해 주셔서 감사합니다.' },
+]
+
+function letter(name: string, action: string, reason: string) {
+  return `${name} 님께\n\nPlastic Cafe를 이용해 주셔서 감사합니다.\n회원 ${action}을 아래와 같이 정중히 안내드립니다.\n\n${reason}\n\n이미 나누어 주신 이야기에는 감사드립니다.\n다시 참여를 원하시면 asiafield@msn.com 으로 연락해 주세요.\n\nPlastic Cafe 운영자 유현\nasiafield@msn.com`
+}
 
 export default function AdminPage() {
   const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
+  const [mine, setMine] = useState('')
   const [people, setPeople] = useState<Profile[]>([])
   const [posts, setPosts] = useState<Post[]>([])
   const [visits, setVisits] = useState<Visit[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
+  const [reasonOf, setReasonOf] = useState<Record<string, string>>({})
 
   const load = async () => {
     const supabase = createClient()
     const { data: auth } = await supabase.auth.getUser()
     if (!auth.user) return setReady(true)
+    setMine(auth.user.id)
     const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', auth.user.id).single()
     if (!me?.is_admin) return setReady(true)
     setAllowed(true)
@@ -70,6 +84,39 @@ export default function AdminPage() {
     setTasks((prev) => prev.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))
   }
 
+  const notify = async (person: Profile, action: string) => {
+    const reason = reasons.find((item) => item.id === (reasonOf[person.id] || 'quiet')) || reasons[0]
+    const name = person.full_name || person.nickname || '회원'
+    const body = letter(name, action, reason.text)
+    const supabase = createClient()
+    await supabase.from('notifications').insert({ user_id: person.id, message: body, is_read: false })
+    const email = person.login_email || person.contact_email || ''
+    if (email) {
+      window.location.href = `mailto:${email}?subject=${encodeURIComponent('Plastic Cafe 회원 안내')}&body=${encodeURIComponent(body)}`
+    }
+    return email
+  }
+
+  const cancelApproval = async (person: Profile) => {
+    if (person.id === mine) return setMessage('본인 계정은 취소할 수 없습니다.')
+    const email = await notify(person, '승인 취소')
+    const supabase = createClient()
+    const { error } = await supabase.from('profiles').update({ approved: false }).eq('id', person.id)
+    setMessage(error ? error.message : email ? '승인을 취소했습니다. 알림에 남겼고, 메일 창이 열립니다. 보내기를 누르세요.' : '승인을 취소하고 알림에 남겼습니다. 메일 주소가 없어 메일은 열리지 않았습니다.')
+    if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, approved: false } : item))
+  }
+
+  const removeMember = async (person: Profile) => {
+    if (person.id === mine || person.is_admin) return setMessage('관리자 계정은 지우지 않습니다.')
+    const reason = reasons.find((item) => item.id === (reasonOf[person.id] || 'quiet')) || reasons[0]
+    if (!confirm(`${person.full_name || person.nickname} 님의 가입을 취소할까요?\n이유: ${reason.title}`)) return
+    const email = await notify(person, '가입 취소')
+    const supabase = createClient()
+    const { error } = await supabase.rpc('remove_member', { target: person.id })
+    setMessage(error ? error.message : email ? '가입을 취소했습니다. 메일 창에서 안내문을 보내세요.' : '가입을 취소했습니다. 메일 주소가 없습니다.')
+    if (!error) setPeople((prev) => prev.filter((item) => item.id !== person.id))
+  }
+
   if (!ready) return <p className="text-center py-10">확인 중...</p>
   if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리자</h1><p>관리자로 로그인한 뒤에 열 수 있습니다.</p></div>
 
@@ -99,10 +146,10 @@ export default function AdminPage() {
 
       <section className="card p-5 space-y-4">
         <h2 className="font-semibold">등급 승인</h2>
-        <p className="text-sm">대기 중인 회원부터 위에 있습니다. 등급을 고르고 승인을 누르면 그 등급의 자료가 열립니다.</p>
+        <p className="text-sm">이유를 고른 뒤 승인 취소 또는 가입 취소를 누르세요. 안내문은 회원 알림에 남고, 메일 주소가 있으면 메일 창이 열립니다.</p>
         {people.map((person) => (
           <article key={person.id} className="border-b border-[#f0e6da] pb-4">
-            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && <span className="text-xs text-[#8a5a32]">승인 대기</span>}</p>
+            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.is_admin && <span className="text-xs">관리자</span>}</p>
             <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
             {person.intro && <p className="text-sm mt-2 leading-7">{person.intro}</p>}
             <div className="mt-2 flex flex-wrap gap-2 items-center">
@@ -110,16 +157,23 @@ export default function AdminPage() {
                 {levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
               </select>
               <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>
-              <button type="button" onClick={() => savePerson(person, { approved: false })} className="text-sm">승인 취소</button>
               <span className="text-xs">{levelName(person.member_level)}</span>
             </div>
+            {!person.is_admin && person.id !== mine && (
+              <div className="mt-2 flex flex-wrap gap-2 items-center">
+                <select value={reasonOf[person.id] || 'quiet'} onChange={(event) => setReasonOf((prev) => ({ ...prev, [person.id]: event.target.value }))} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
+                  {reasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.title}</option>)}
+                </select>
+                <button type="button" onClick={() => cancelApproval(person)} className="text-sm">승인 취소</button>
+                <button type="button" onClick={() => removeMember(person)} className="text-sm text-red-600">가입 취소</button>
+              </div>
+            )}
           </article>
         ))}
       </section>
 
       <section className="card p-5">
         <h2 className="font-semibold mb-3">자료 이용</h2>
-        <p className="text-sm mb-3">조회가 많은 글입니다. 계산기와 뉴스처럼 글을 남기지 않는 화면은 아래 접속 기록의 주소로 봅니다.</p>
         {posts.map((post) => (
           <p key={post.id} className="text-sm py-2 border-b border-[#f0e6da]">
             <a href={'/posts/' + post.id}>{post.title}</a>
