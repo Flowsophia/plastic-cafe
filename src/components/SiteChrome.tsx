@@ -1,81 +1,34 @@
-'use client'
+alter table profiles add column if not exists address text;
+alter table profiles add column if not exists contact_email text;
+alter table profiles add column if not exists school text;
+alter table profiles add column if not exists major text;
+alter table profiles add column if not exists avatar_url text;
 
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { LanguageProvider, useI18n } from '@/lib/i18n'
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
 
-const rankOf: Record<string, number> = { student: 1, industry: 2, semi: 3, expert: 4 }
+drop policy if exists "Public read avatars" on storage.objects;
+drop policy if exists "Users upload own avatar" on storage.objects;
+create policy "Public read avatars" on storage.objects for select using (bucket_id = 'avatars');
+create policy "Users upload own avatar" on storage.objects for insert with check (
+  bucket_id = 'avatars' and auth.uid()::text = (storage.foldername(name))[1]
+);
+create policy "Users update own avatar" on storage.objects for update using (
+  bucket_id = 'avatars' and auth.uid()::text = (storage.foldername(name))[1]
+);
 
-function Chrome({ children }: { children: React.ReactNode }) {
-  const { t, lang, toggle } = useI18n()
-  const [loggedIn, setLoggedIn] = useState(false)
-  const [canCalc, setCanCalc] = useState(false)
-  const [canStudy, setCanStudy] = useState(false)
-  const [isAdmin, setIsAdmin] = useState(false)
-
-  useEffect(() => {
-    const supabase = createClient()
-    const load = async (userId?: string) => {
-      if (!userId) {
-        setLoggedIn(false)
-        setCanCalc(false)
-        setCanStudy(false)
-        setIsAdmin(false)
-        return
-      }
-      setLoggedIn(true)
-      const { data: profile } = await supabase.from('profiles').select('member_level, is_admin, approved').eq('id', userId).single()
-      const rank = rankOf[profile?.member_level || ''] || 0
-      setCanCalc(!!profile?.is_admin || (!!profile?.approved && rank >= 2))
-      setCanStudy(!!profile?.is_admin || !!profile?.approved)
-      setIsAdmin(!!profile?.is_admin)
-    }
-    supabase.auth.getUser().then(({ data }) => load(data.user?.id))
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => load(session?.user?.id))
-    return () => data.subscription.unsubscribe()
-  }, [])
-
-  const logout = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    window.location.href = '/'
-  }
-
-  return (
-    <>
-      <header className="border-b border-[var(--border)] bg-[var(--card)]/80 backdrop-blur-sm sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-          <a href="/" className="text-xl font-bold text-[var(--accent)]">Plastic Cafe</a>
-          <nav className="flex items-center gap-4 text-sm flex-wrap">
-            {loggedIn && <a href="/posts" className="hover:text-[var(--accent)]">{t.board}</a>}
-            {loggedIn && <a href="/posts/new" className="hover:text-[var(--accent)]">{t.write}</a>}
-            {canStudy && <a href="/news" className="hover:text-[var(--accent)]">{lang === 'ko' ? '뉴스' : 'News'}</a>}
-            {canStudy && <a href="/papers" className="hover:text-[var(--accent)]">{lang === 'ko' ? '논문' : 'Papers'}</a>}
-            {loggedIn && <a href="/experts" className="hover:text-[var(--accent)]">{lang === 'ko' ? '전문가' : 'Experts'}</a>}
-            {canCalc && <a href="/calc" className="hover:text-[var(--accent)]">{lang === 'ko' ? '계산기' : 'Calc'}</a>}
-            {loggedIn && <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>}
-            {loggedIn && <a href="/profile" className="hover:text-[var(--accent)]">{t.profile}</a>}
-            {isAdmin && <a href="/admin" className="hover:text-[var(--accent)]">{lang === 'ko' ? '관리자' : 'Admin'}</a>}
-            {loggedIn ? (
-              <button type="button" onClick={logout} className="hover:text-[var(--accent)]">{lang === 'ko' ? '로그아웃' : 'Log out'}</button>
-            ) : (
-              <a href="/login" className="hover:text-[var(--accent)]">{t.login}</a>
-            )}
-            <button type="button" onClick={toggle} className="border border-[var(--border)] rounded-full px-3 py-1 text-xs">{lang === 'ko' ? 'EN' : '한글'}</button>
-          </nav>
-        </div>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--border)] mt-16 py-8 text-center text-sm text-[var(--foreground)]/60 space-y-2">
-        <p>Plastic Cafe · {t.footer}</p>
-        <p>운영자 유현 · <a href="mailto:asiafield@msn.com" className="underline">asiafield@msn.com</a> · <a href="https://www.flowsophia.com" className="underline">www.flowsophia.com</a></p>
-        <p className="max-w-3xl mx-auto px-4">www.plastic.pe.kr의 글, 요약, 계산 화면, 회원 자료는 무단 수집·복제·배포·자동 스크랩을 금합니다.</p>
-        <p className="max-w-3xl mx-auto px-4"><a href="/terms" className="underline">이용과 개인정보 안내</a> · 뉴스와 검색 결과는 외부 자료이며, 운영자의 고의 또는 중대한 과실이 아닌 그 내용에 대해 이 사이트는 책임을 지지 않습니다.</p>
-      </footer>
-    </>
-  )
-}
-
-export function SiteChrome({ children }: { children: React.ReactNode }) {
-  return <LanguageProvider><Chrome>{children}</Chrome></LanguageProvider>
-}
+create table if not exists direct_messages (
+  id uuid primary key default gen_random_uuid(),
+  from_id uuid not null,
+  to_id uuid not null,
+  body text not null,
+  created_at timestamptz default now()
+);
+alter table direct_messages enable row level security;
+drop policy if exists "Read own messages" on direct_messages;
+drop policy if exists "Send own messages" on direct_messages;
+create policy "Read own messages" on direct_messages for select using (
+  auth.uid() = from_id or auth.uid() = to_id or public.is_admin()
+);
+create policy "Send own messages" on direct_messages for insert with check (auth.uid() = from_id);
