@@ -27,19 +27,41 @@ function letter(name: string, action: string, reason: string) {
   return `${name} 님께\n\nPlastic Cafe를 이용해 주셔서 감사합니다.\n회원 ${action}을 아래와 같이 정중히 안내드립니다.\n\n${reason}\n\n이미 나누어 주신 이야기에는 감사드립니다.\n다시 참여를 원하시면 asiafield@msn.com 으로 연락해 주세요.\n\nPlastic Cafe 운영자 유현\nasiafield@msn.com`
 }
 
+function Pages({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (next: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / size))
+  if (pages <= 1) return null
+  const start = Math.max(1, Math.min(page - 4, pages - 9))
+  const end = Math.min(pages, start + 9)
+  const nums = Array.from({ length: end - start + 1 }, (_, index) => start + index)
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+      {page > 1 && <button type="button" onClick={() => onChange(page - 1)} className="text-sm px-2">이전</button>}
+      {nums.map((number) => (
+        <button key={number} type="button" onClick={() => onChange(number)} className="w-8 h-8 rounded-full text-sm" style={{ background: number === page ? '#8a5a32' : '#fff', color: number === page ? '#fff' : '#3b2a1d', border: '1px solid #eadfD2' }}>{number}</button>
+      ))}
+      {page < pages && <button type="button" onClick={() => onChange(page + 1)} className="text-sm px-2">다음</button>}
+    </div>
+  )
+}
+
 export default function AdminPage() {
   const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
   const [mine, setMine] = useState('')
   const [people, setPeople] = useState<Profile[]>([])
   const [posts, setPosts] = useState<Post[]>([])
+  const [postTotal, setPostTotal] = useState(0)
+  const [postPage, setPostPage] = useState(1)
   const [visits, setVisits] = useState<Visit[]>([])
+  const [visitTotal, setVisitTotal] = useState(0)
+  const [visitPage, setVisitPage] = useState(1)
+  const [size, setSize] = useState(10)
   const [tasks, setTasks] = useState<Task[]>([])
   const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
   const [reasonOf, setReasonOf] = useState<Record<string, string>>({})
 
-  const load = async () => {
+  const loadPeople = async () => {
     const supabase = createClient()
     const { data: auth } = await supabase.auth.getUser()
     if (!auth.user) return setReady(true)
@@ -47,20 +69,36 @@ export default function AdminPage() {
     const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', auth.user.id).single()
     if (!me?.is_admin) return setReady(true)
     setAllowed(true)
-    const [users, writings, seen, jobs] = await Promise.all([
+    const [users, jobs] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-      supabase.from('posts').select('id, title, created_at, view_count, like_count, user_id').order('view_count', { ascending: false }).limit(30),
-      supabase.from('site_visits').select('id, visited_at, ip, country_header, city, path, timezone, referrer').order('visited_at', { ascending: false }).limit(40),
       supabase.from('admin_tasks').select('*').order('created_at', { ascending: false }),
     ])
     setPeople((users.data || []) as Profile[])
-    setPosts((writings.data || []) as Post[])
-    setVisits((seen.data || []) as Visit[])
     setTasks((jobs.data || []) as Task[])
     setReady(true)
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { loadPeople() }, [])
+
+  useEffect(() => {
+    if (!allowed) return
+    const supabase = createClient()
+    const from = (visitPage - 1) * size
+    supabase.from('site_visits').select('id, visited_at, ip, country_header, city, path, timezone, referrer', { count: 'exact' }).order('visited_at', { ascending: false }).range(from, from + size - 1).then(({ data, count }) => {
+      setVisits((data || []) as Visit[])
+      setVisitTotal(count || 0)
+    })
+  }, [allowed, visitPage, size])
+
+  useEffect(() => {
+    if (!allowed) return
+    const supabase = createClient()
+    const from = (postPage - 1) * size
+    supabase.from('posts').select('id, title, created_at, view_count, like_count, user_id', { count: 'exact' }).order('created_at', { ascending: false }).range(from, from + size - 1).then(({ data, count }) => {
+      setPosts((data || []) as Post[])
+      setPostTotal(count || 0)
+    })
+  }, [allowed, postPage, size])
 
   const savePerson = async (person: Profile, patch: Partial<Profile>) => {
     const supabase = createClient()
@@ -75,7 +113,7 @@ export default function AdminPage() {
     const supabase = createClient()
     const { error } = await supabase.from('admin_tasks').insert({ body })
     setMessage(error ? error.message : '할 일을 넣었습니다.')
-    if (!error) { setNote(''); load() }
+    if (!error) { setNote(''); loadPeople() }
   }
 
   const toggleTask = async (task: Task) => {
@@ -124,7 +162,7 @@ export default function AdminPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">관리자</h1>
-      <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visits.length}건</p>
+      <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visitTotal}건 · 글 {postTotal}건</p>
       {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
       <section className="card p-5 space-y-3">
@@ -172,18 +210,28 @@ export default function AdminPage() {
       </section>
 
       <section className="card p-5">
-        <h2 className="font-semibold mb-3">자료 이용</h2>
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <h2 className="font-semibold">회원 관리 · 한 일</h2>
+          <select value={size} onChange={(event) => { setSize(Number(event.target.value)); setVisitPage(1); setPostPage(1) }} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
+            <option value={10}>10개</option>
+            <option value={20}>20개</option>
+            <option value={100}>100개</option>
+          </select>
+        </div>
+        <p className="text-sm mb-3">회원이 올린 글입니다. 지우지 않고, 고른 개수만 보여 줍니다.</p>
         {posts.map((post) => (
           <p key={post.id} className="text-sm py-2 border-b border-[#f0e6da]">
             <a href={'/posts/' + post.id}>{post.title}</a>
-            <span className="block text-xs text-[#6d5848]">{nameOf(post.user_id)} · 조회 {post.view_count || 0} · 추천 {post.like_count || 0}</span>
+            <span className="block text-xs text-[#6d5848]">{nameOf(post.user_id)} · {new Date(post.created_at).toLocaleString('ko-KR')} · 조회 {post.view_count || 0} · 추천 {post.like_count || 0}</span>
           </p>
         ))}
         {posts.length === 0 && <p className="text-sm">글이 없습니다.</p>}
+        <Pages page={postPage} total={postTotal} size={size} onChange={setPostPage} />
       </section>
 
       <section className="card p-5">
-        <h2 className="font-semibold mb-3">들어온 기록</h2>
+        <h2 className="font-semibold mb-1">들어온 기록</h2>
+        <p className="text-sm mb-3">이 기록은 지우지 않습니다. 전체 {visitTotal}건 중 이 장에 {visits.length}건입니다. US San Jose와 vercel.app은 서버가 사이트를 확인한 기록입니다.</p>
         {visits.map((visit) => (
           <p key={visit.id} className="text-sm py-2 border-b border-[#f0e6da]">
             {new Date(visit.visited_at).toLocaleString('ko-KR')} · {visit.country_header || '-'} {visit.city || ''} · {visit.ip || '-'}
@@ -191,6 +239,7 @@ export default function AdminPage() {
           </p>
         ))}
         {visits.length === 0 && <p className="text-sm">아직 없습니다.</p>}
+        <Pages page={visitPage} total={visitTotal} size={size} onChange={setVisitPage} />
       </section>
     </div>
   )
