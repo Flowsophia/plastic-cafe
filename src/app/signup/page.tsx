@@ -100,7 +100,8 @@ export default function SignupPage() {
     <div className="max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-2 text-center">회원가입</h1>
       <p className="text-sm text-center mb-3 text-[var(--foreground)]/70">이메일 확인 전에는 관리자에게 가입 신청이 전달되지 않습니다.</p>
-      <p className="text-sm text-center mb-6">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 가입한 내용과 같아야 합니다. 닉네임은 등급 이름이 아닙니다.</p>
+      <p className="text-sm text-center mb-3">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 가입한 내용과 같아야 합니다. 닉네임은 등급 이름이 아닙니다.</p>
+      <p className="text-sm text-center mb-6">화상회의를 신청하면 Zoom, Teams 등 외부 프로그램을 사용합니다. 무료 시간과 링크를 지키는 책임은 신청한 회원에게 있고, 앞으로 생기는 서비스도 같으며 plastic.pe.kr은 책임지지 않습니다.</p>
       <form onSubmit={handleSignup} className="card p-6 space-y-6">
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-[var(--accent)]">기본 정보</legend>
@@ -140,7 +141,7 @@ export default function SignupPage() {
         </fieldset>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" required />
-          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었습니다. 가입 메일의 확인 링크를 눌러야 신청이 관리자에게 보이며, 이름·닉네임·전화번호·회사 이름은 아이디를 찾을 때 필요하므로 정확히 보관되는 데 동의합니다. 활동하지 않으면 이용이 제한될 수 있고, 개인정보 보관에도 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
+          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었습니다. 가입 메일의 확인 링크를 눌러야 신청이 관리자에게 보이며, 이름·닉네임·전화번호·회사 이름은 아이디를 찾을 때 필요하므로 정확히 보관되는 데 동의합니다. 화상회의와 앞으로 추가되는 외부 서비스의 사용 책임이 신청한 회원에게 있다는 점, 활동하지 않으면 이용이 제한될 수 있고, 개인정보 보관에도 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
         </label>
         {message && <p className={`text-sm ${isError ? 'text-red-600' : 'text-green-700'}`}>{message}</p>}
         <button type="submit" disabled={loading || !agree} className="w-full rounded-xl py-3 font-semibold" style={{ color: '#ffffff', background: agree ? 'linear-gradient(135deg, #1f7ed6, #14b3c7)' : '#9ca3af' }}>
