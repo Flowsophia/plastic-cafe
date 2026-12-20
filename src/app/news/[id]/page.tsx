@@ -14,8 +14,8 @@ export default function NewsDetailPage() {
     const supabase = createClient()
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return setAllowed(false)
-      const { data: profile } = await supabase.from('profiles').select('approved, is_admin').eq('id', data.user.id).single()
-      const ok = !!profile?.is_admin || !!profile?.approved
+      const { data: profile } = await supabase.from('profiles').select('approved, is_admin, member_level').eq('id', data.user.id).single()
+      const ok = !!profile?.is_admin || (!!profile?.approved && profile?.member_level === 'expert')
       setAllowed(ok)
       if (!ok) return
       const { data: news } = await supabase.from('news_digests').select('*').eq('id', id).single()
@@ -24,14 +24,14 @@ export default function NewsDetailPage() {
   }, [id])
 
   if (allowed === null) return <p className="text-center py-10">확인 중...</p>
-  if (!allowed) return <div className="card p-8"><p>승인된 학생부터 볼 수 있습니다.</p></div>
-  if (!row) return <p className="text-center py-10">글을 찾지 못했습니다.</p>
+  if (!allowed) return <div className="card p-8"><p>관리자 또는 전문가만 볼 수 있습니다.</p></div>
+  if (!row) return <p className="text-center py-10">이 글을 볼 수 없습니다.</p>
 
   return (
     <article className="card p-6 max-w-3xl mx-auto">
       <a href="/news" className="text-sm text-[var(--accent)]">목록</a>
       <h1 className="text-2xl font-bold mt-3">{row.title}</h1>
-      <p className="text-sm mt-2">출처: {row.source_name || '원문 매체'} ({row.published_on})</p>
+      <p className="text-sm mt-2">출처: {row.source_name || '원문 매체'} ({row.published_on}) · {row.audience === 'expert' ? '전문가 뉴스' : '관리자 뉴스'}</p>
       {row.source_removed && (
         <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
           {row.source_note || '원 게시자가 이 뉴스를 자신의 사이트에서 삭제했습니다. 아래에 남은 기록은 plastic.pe.kr에 계속 보관합니다.'}
