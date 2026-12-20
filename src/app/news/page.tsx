@@ -12,6 +12,7 @@ const topicNames = ['원료', '시장', '필름', '연포장', '전자소재', '
 
 export default function NewsPage() {
   const [ready, setReady] = useState(false)
+  const [status, setStatus] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
   const [isExpert, setIsExpert] = useState(false)
   const [rows, setRows] = useState<Digest[]>([])
@@ -30,9 +31,19 @@ export default function NewsPage() {
     setIsAdmin(admin)
     setIsExpert(expert)
     if (!admin && !expert) return
-    if (admin) await fetch('/api/news-daily')
     const { data: news } = await supabase.from('news_digests').select('id, title, title_ko, summary, published_on, source_name, source_url, audience, country, topic').order('published_on', { ascending: false })
-    setRows(news || [])
+    if (admin) {
+      const tagged = ((news || []) as Digest[]).filter((row) => row.audience !== 'expert' && row.country && row.topic).length
+      if (tagged < 1800) {
+        setStatus('각 나라와 분야의 뉴스 10건을 찾는 중입니다. 1~2분 걸릴 수 있습니다.')
+        await Promise.all(Array.from({ length: 10 }, (_, part) => fetch('/api/news-daily?part=' + part)))
+        const again = await supabase.from('news_digests').select('id, title, title_ko, summary, published_on, source_name, source_url, audience, country, topic').order('published_on', { ascending: false })
+        setRows((again.data || []) as Digest[])
+        setStatus('')
+        return
+      }
+    }
+    setRows((news || []) as Digest[])
   }
 
   useEffect(() => { load().finally(() => setReady(true)) }, [])
@@ -121,10 +132,11 @@ export default function NewsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">플라스틱 뉴스</h1>
+      {status && <p className="text-sm">{status}</p>}
       {isAdmin && (
         <section className="card p-4 space-y-4">
           <h2 className="font-semibold">관리자 개인 검토</h2>
-          <p className="text-sm">위 표는 도움을 주는 10개국, 아래 표는 도움을 받는 10개국입니다. 각 나라 안에 분야가 나뉘고, 한 칸에 뉴스 10건이 보입니다. 나라와 분야가 없는 예전 글은 표에 넣지 않습니다.</p>
+          <p className="text-sm">위 표는 도움을 주는 10개국, 아래 표는 도움을 받는 10개국입니다. 각 나라 안에 분야가 나뉘고, 한 칸에 뉴스 10건이 보입니다. 어제 자료는 지우지 않고, 같은 주소는 중복으로 쌓지 않습니다.</p>
           {board('도움을 주는 10개국', help)}
           {board('도움을 받는 10개국', receive)}
           {loose.length > 0 && (
