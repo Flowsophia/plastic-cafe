@@ -94,16 +94,16 @@ export default function NewsPage() {
           <tr className="bg-[var(--card)]">
             <th className="border border-[var(--border)] p-2 w-28">나라</th>
             <th className="border border-[var(--border)] p-2 w-24">분야</th>
-            <th className="border border-[var(--border)] p-2">뉴스 10건</th>
+            <th className="border border-[var(--border)] p-2">저장된 뉴스</th>
           </tr>
         </thead>
         <tbody>
           {names.flatMap((name) => topicNames.map((topic, index) => {
-            const items = adminRows.filter((row) => row.country === name && row.topic === topic).slice(0, 10)
+            const items = adminRows.filter((row) => row.country === name && row.topic === topic).slice(0, 30)
             return (
               <tr key={name + topic}>
                 {index === 0 && <td rowSpan={topicNames.length} className="border border-[var(--border)] p-2 align-top font-semibold">{name}</td>}
-                <td className="border border-[var(--border)] p-2 align-top">{topic}<span className="block text-xs text-[var(--foreground)]/50">{items.length}/10</span></td>
+                <td className="border border-[var(--border)] p-2 align-top">{topic}<span className="block text-xs text-[var(--foreground)]/50">{items.length}건 저장</span></td>
                 <td className="border border-[var(--border)] p-2 align-top">
                   {items.length === 0 ? <span className="text-xs text-[var(--foreground)]/50">없음</span> : (
                     <ol className="list-decimal pl-4 space-y-2">
@@ -111,6 +111,7 @@ export default function NewsPage() {
                         <li key={row.id}>
                           <span className="font-medium">{row.title_ko || row.title}</span>
                           <span className="block text-xs text-[var(--foreground)]/60">{row.published_on} · {row.source_name || '출처 없음'}</span>
+                          {row.summary?.startsWith('세계 동향') && <span className="block text-xs">세계 동향으로 본 방향</span>}
                           {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)]">원문</a>}
                           <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">삭제</button>
                         </li>
@@ -136,7 +137,7 @@ export default function NewsPage() {
       {isAdmin && (
         <section className="card p-4 space-y-4">
           <h2 className="font-semibold">관리자 개인 검토</h2>
-          <p className="text-sm">위 표는 도움을 주는 10개국, 아래 표는 도움을 받는 10개국입니다. 각 나라 안에 분야가 나뉘고, 한 칸에 뉴스 10건이 보입니다. 어제 자료는 지우지 않고, 같은 주소는 중복으로 쌓지 않습니다.</p>
+          <p className="text-sm">위 표는 도움을 주는 10개국, 아래 표는 도움을 받는 10개국입니다. 각 칸의 뉴스는 삭제하기 전까지 남아, 어제 자료도 내일 보입니다.</p>
           {board('도움을 주는 10개국', help)}
           {board('도움을 받는 10개국', receive)}
           {loose.length > 0 && (
