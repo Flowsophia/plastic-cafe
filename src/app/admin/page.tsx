@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Profile = { id: string; nickname?: string | null; full_name?: string | null; phone?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; intro?: string | null; member_level?: string | null; approved?: boolean | null; is_admin?: boolean | null; created_at?: string | null; login_email?: string | null; contact_email?: string | null }
+type Profile = { id: string; nickname?: string | null; full_name?: string | null; phone?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; intro?: string | null; member_level?: string | null; approved?: boolean | null; is_admin?: boolean | null; created_at?: string | null; login_email?: string | null; contact_email?: string | null; email_confirmed_at?: string | null }
 type Post = { id: string; title: string; created_at: string; view_count: number | null; like_count: number | null; user_id: string }
 type Visit = { id: string; visited_at: string; ip: string | null; country_header: string | null; city: string | null; path: string | null; timezone: string | null; referrer: string | null }
 type Task = { id: string; body: string; done: boolean; created_at: string }
@@ -91,9 +91,7 @@ export default function AdminPage() {
     const supabase = createClient()
     await supabase.from('notifications').insert({ user_id: person.id, message: body, is_read: false })
     const email = person.login_email || person.contact_email || ''
-    if (email) {
-      window.location.href = `mailto:${email}?subject=${encodeURIComponent('Plastic Cafe 회원 안내')}&body=${encodeURIComponent(body)}`
-    }
+    if (email) window.location.href = `mailto:${email}?subject=${encodeURIComponent('Plastic Cafe 회원 안내')}&body=${encodeURIComponent(body)}`
     return email
   }
 
@@ -120,13 +118,13 @@ export default function AdminPage() {
   if (!ready) return <p className="text-center py-10">확인 중...</p>
   if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리자</h1><p>관리자로 로그인한 뒤에 열 수 있습니다.</p></div>
 
-  const waiting = people.filter((person) => !person.approved && !person.is_admin)
+  const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !person.is_admin)
   const nameOf = (id: string) => people.find((person) => person.id === id)?.full_name || people.find((person) => person.id === id)?.nickname || '회원'
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">관리자</h1>
-      <p className="text-sm">승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visits.length}건</p>
+      <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visits.length}건</p>
       {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
       <section className="card p-5 space-y-3">
@@ -146,17 +144,18 @@ export default function AdminPage() {
 
       <section className="card p-5 space-y-4">
         <h2 className="font-semibold">등급 승인</h2>
-        <p className="text-sm">이유를 고른 뒤 승인 취소 또는 가입 취소를 누르세요. 안내문은 회원 알림에 남고, 메일 주소가 있으면 메일 창이 열립니다.</p>
+        <p className="text-sm">이메일 확인이 끝난 회원만 가입 신청으로 봅니다. 확인 시각과 이메일이 함께 표시됩니다.</p>
         {people.map((person) => (
           <article key={person.id} className="border-b border-[#f0e6da] pb-4">
-            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.is_admin && <span className="text-xs">관리자</span>}</p>
+            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.is_admin && <span className="text-xs">관리자</span>}</p>
+            <p className="text-xs mt-1">{person.email_confirmed_at ? `이메일 확인됨 · ${new Date(person.email_confirmed_at).toLocaleString('ko-KR')} · ${person.login_email || person.contact_email || ''}` : '이메일 확인 전 · 확인 전에는 가입 신청으로 보지 않습니다.'}</p>
             <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
             {person.intro && <p className="text-sm mt-2 leading-7">{person.intro}</p>}
             <div className="mt-2 flex flex-wrap gap-2 items-center">
               <select value={person.member_level || 'student'} onChange={(event) => savePerson(person, { member_level: event.target.value })} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
                 {levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
               </select>
-              <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>
+              {person.email_confirmed_at && <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>}
               <span className="text-xs">{levelName(person.member_level)}</span>
             </div>
             {!person.is_admin && person.id !== mine && (
