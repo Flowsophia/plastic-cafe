@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { useI18n } from '@/lib/i18n'
 
 type Digest = { id: string; title: string; title_ko?: string | null; summary: string; published_on: string; source_name: string | null; source_url?: string | null; audience: string | null; country?: string | null; topic?: string | null }
 type Draft = { title: string; sourceName: string; sourceUrl: string; summary: string }
@@ -36,6 +37,8 @@ function PlasticPages({ page, total, onChange }: { page: number; total: number; 
 }
 
 export default function NewsPage() {
+  const { lang } = useI18n()
+  const [koMap, setKoMap] = useState<Record<string, string>>({})
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [isExpert, setIsExpert] = useState(false)
@@ -64,6 +67,28 @@ export default function NewsPage() {
 
   useEffect(() => { load().finally(() => setReady(true)) }, [])
 
+  useEffect(() => {
+    if (lang !== 'ko') return
+    const need = [...new Set(rows.map((row) => row.title).filter((title) => title && !/[가-힣]/.test(title) && !koMap[title]))]
+    if (need.length === 0) return
+    const run = async () => {
+      const next = { ...koMap }
+      for (let index = 0; index < need.length; index += 8) {
+        const chunk = need.slice(index, index + 8)
+        const response = await fetch('/api/headline-ko', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ titles: chunk, lang: 'ko' }),
+        }).catch(() => null)
+        if (!response || !response.ok) continue
+        const json = await response.json()
+        chunk.forEach((title, item) => { next[title] = json.titles?.[item] || title })
+      }
+      setKoMap(next)
+    }
+    run()
+  }, [lang, rows])
+
   const save = async (audience: 'admin' | 'expert', draft: Draft) => {
     const supabase = createClient()
     const { data: auth } = await supabase.auth.getUser()
@@ -83,6 +108,12 @@ export default function NewsPage() {
     const supabase = createClient()
     await supabase.from('news_digests').delete().eq('id', id)
     setRows((prev) => prev.filter((row) => row.id !== id))
+  }
+
+  const label = (row: Digest) => {
+    if (lang === 'en') return row.title
+    if (row.title_ko && /[가-힣]/.test(row.title_ko)) return row.title_ko
+    return koMap[row.title] || row.title
   }
 
   const field = 'w-full px-3 py-2 border border-[#eadfD2] rounded-xl bg-white'
@@ -111,41 +142,41 @@ export default function NewsPage() {
 
   const fields = (draft: Draft, setDraft: (next: Draft) => void) => (
     <>
-      <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="제목" className={field} required />
-      <input value={draft.sourceName} onChange={(e) => setDraft({ ...draft, sourceName: e.target.value })} placeholder="출처 이름" className={field} />
-      <input value={draft.sourceUrl} onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })} placeholder="https:// 원문 주소" className={field} />
-      <textarea value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} placeholder="직접 적은 검토 메모. 기사 본문 번역은 붙이지 마세요." rows={4} className={field} required />
+      <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={lang === 'en' ? 'Title' : '제목'} className={field} required />
+      <input value={draft.sourceName} onChange={(e) => setDraft({ ...draft, sourceName: e.target.value })} placeholder={lang === 'en' ? 'Source name' : '출처 이름'} className={field} />
+      <input value={draft.sourceUrl} onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })} placeholder="https://" className={field} />
+      <textarea value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} placeholder={lang === 'en' ? 'Your own note. Do not paste a translation of the article.' : '직접 적은 검토 메모. 기사 본문 번역은 붙이지 마세요.'} rows={4} className={field} required />
     </>
   )
 
-  if (!ready) return <p className="text-center py-10">확인 중...</p>
-  if (!isAdmin && !isExpert) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">플라스틱 뉴스</h1><p>관리자 뉴스와 전문가 뉴스는 해당 등급만 볼 수 있습니다.</p></div>
+  if (!ready) return <p className="text-center py-10">{lang === 'en' ? 'Loading...' : '확인 중...'}</p>
+  if (!isAdmin && !isExpert) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">{lang === 'en' ? 'Plastics news' : '플라스틱 뉴스'}</h1><p>{lang === 'en' ? 'Admin and expert news are limited to those levels.' : '관리자 뉴스와 전문가 뉴스는 해당 등급만 볼 수 있습니다.'}</p></div>
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <h1 className="text-2xl font-bold">플라스틱 뉴스</h1>
+      <h1 className="text-2xl font-bold">{lang === 'en' ? 'Plastics news' : '플라스틱 뉴스'}</h1>
       {isAdmin && (
         <section className="rounded-3xl border border-[#eadfD2] p-5 md:p-7 space-y-6" style={{ background: 'linear-gradient(180deg, #fffaf3 0%, #fff 40%)' }}>
           <div>
-            <h2 className="text-xl font-semibold">관리자 개인 검토</h2>
-            <p className="mt-1 text-sm text-[#6d5848]">나라를 고르고, 그 나라의 분야를 누르면 뉴스만 열립니다.</p>
+            <h2 className="text-xl font-semibold">{lang === 'en' ? 'Admin review' : '관리자 개인 검토'}</h2>
+            <p className="mt-1 text-sm text-[#6d5848]">{lang === 'en' ? 'Choose a country, then a field, and only that news opens.' : '나라를 고르고, 그 나라의 분야를 누르면 뉴스만 열립니다.'}</p>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div className="rounded-3xl bg-white/80 border border-[#eadfD2] p-4">
               <p className="text-xs tracking-widest text-[#8a5a32]">SUPPLY</p>
-              <h3 className="mt-1 font-semibold">원료·기술을 가진 나라</h3>
-              <p className="text-xs text-[#6d5848] mb-3">수지, 설비, 가공 기술이 먼저 있는 곳</p>
+              <h3 className="mt-1 font-semibold">{lang === 'en' ? 'Countries with materials and technology' : '원료·기술을 가진 나라'}</h3>
+              <p className="text-xs text-[#6d5848] mb-3">{lang === 'en' ? 'Resin, equipment, and process technology came first' : '수지, 설비, 가공 기술이 먼저 있는 곳'}</p>
               <div className="grid grid-cols-2 gap-2">{supply.map(countryTile)}</div>
             </div>
             <div className="rounded-3xl bg-white/80 border border-[#eadfD2] p-4">
               <p className="text-xs tracking-widest text-[#8a5a32]">GROWTH</p>
-              <h3 className="mt-1 font-semibold">가공이 늘어나는 나라</h3>
-              <p className="text-xs text-[#6d5848] mb-3">공장과 수요가 새로 커지는 곳</p>
+              <h3 className="mt-1 font-semibold">{lang === 'en' ? 'Countries where processing is growing' : '가공이 늘어나는 나라'}</h3>
+              <p className="text-xs text-[#6d5848] mb-3">{lang === 'en' ? 'New factories and demand' : '공장과 수요가 새로 커지는 곳'}</p>
               <div className="grid grid-cols-2 gap-2">{growing.map(countryTile)}</div>
             </div>
           </div>
           <div>
-            <h3 className="font-semibold mb-3">{country}의 분야</h3>
+            <h3 className="font-semibold mb-3">{country}{lang === 'en' ? ' fields' : '의 분야'}</h3>
             <div className="flex flex-wrap gap-2">
               {topicNames.map((name) => {
                 const count = adminRows.filter((row) => row.country === country && row.topic === name).length
@@ -160,17 +191,17 @@ export default function NewsPage() {
           </div>
           <div className="rounded-3xl bg-white border border-[#eadfD2] p-5">
             <p className="text-xs text-[#8a5a32]">{country} · {topic}</p>
-            <h3 className="text-lg font-semibold mt-1">오늘 볼 뉴스 <span className="text-sm font-normal text-[#6d5848]">저장 {picked.length}건</span></h3>
-            {shown.length === 0 && <p className="text-sm mt-4">이 칸에는 아직 없습니다.</p>}
+            <h3 className="text-lg font-semibold mt-1">{lang === 'en' ? 'News to read' : '오늘 볼 뉴스'} <span className="text-sm font-normal text-[#6d5848]">{lang === 'en' ? 'Saved' : '저장'} {picked.length}</span></h3>
+            {shown.length === 0 && <p className="text-sm mt-4">{lang === 'en' ? 'Nothing in this field yet.' : '이 칸에는 아직 없습니다.'}</p>}
             <div className="mt-4 space-y-5">
               {shown.map((row, rowIndex) => (
                 <div key={row.id} className="border-b border-[#f0e6da] pb-4">
-                  <a href={'/news/' + row.id} className="text-base font-medium leading-7">{(page - 1) * pageSize + rowIndex + 1}. {row.title_ko || row.title}</a>
-                  <p className="text-xs text-[#6d5848] mt-1">{row.published_on} · {row.source_name || '출처 없음'}</p>
-                  {row.summary?.startsWith('세계 동향') && <p className="text-xs mt-1">세계 동향으로 본 방향</p>}
+                  <a href={'/news/' + row.id} className="text-base font-medium leading-7">{(page - 1) * pageSize + rowIndex + 1}. {label(row)}</a>
+                  <p className="text-xs text-[#6d5848] mt-1">{row.published_on} · {row.source_name || (lang === 'en' ? 'No source' : '출처 없음')}</p>
+                  {row.summary?.startsWith('세계 동향') && <p className="text-xs mt-1">{lang === 'en' ? 'Direction from world coverage' : '세계 동향으로 본 방향'}</p>}
                   <p className="mt-1">
-                    {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-xs text-[#8a5a32]">원문</a>}
-                    <button type="button" onClick={() => remove(row.id)} className="ml-3 text-xs text-red-600">삭제</button>
+                    {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-xs text-[#8a5a32]">{lang === 'en' ? 'Original' : '원문'}</a>}
+                    <button type="button" onClick={() => remove(row.id)} className="ml-3 text-xs text-red-600">{lang === 'en' ? 'Delete' : '삭제'}</button>
                   </p>
                 </div>
               ))}
@@ -179,37 +210,37 @@ export default function NewsPage() {
           </div>
           {loose.length > 0 && (
             <div>
-              <h3 className="font-semibold mb-2">나라·분야가 없는 이전 뉴스</h3>
+              <h3 className="font-semibold mb-2">{lang === 'en' ? 'Earlier news without a country or field' : '나라·분야가 없는 이전 뉴스'}</h3>
               {loose.slice(0, 20).map((row) => (
                 <p key={row.id} className="text-sm py-1 border-b border-[#f0e6da]">
-                  <a href={'/news/' + row.id}>{row.title_ko || row.title}</a>
-                  <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">삭제</button>
+                  <a href={'/news/' + row.id}>{label(row)}</a>
+                  <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">{lang === 'en' ? 'Delete' : '삭제'}</button>
                 </p>
               ))}
             </div>
           )}
-          <form onSubmit={async (event) => { event.preventDefault(); const error = await save('admin', adminDraft); setAdminMessage(error || '관리자 메모를 올렸습니다.'); if (!error) setAdminDraft(empty) }} className="space-y-3">
-            <h3 className="font-semibold">관리자 메모 직접 올리기</h3>
+          <form onSubmit={async (event) => { event.preventDefault(); const error = await save('admin', adminDraft); setAdminMessage(error || (lang === 'en' ? 'Saved.' : '관리자 메모를 올렸습니다.')); if (!error) setAdminDraft(empty) }} className="space-y-3">
+            <h3 className="font-semibold">{lang === 'en' ? 'Add an admin note' : '관리자 메모 직접 올리기'}</h3>
             {fields(adminDraft, setAdminDraft)}
             {adminMessage && <p className="text-sm">{adminMessage}</p>}
-            <button className="btn-primary" style={{ color: '#fff' }}>관리자 뉴스 올리기</button>
+            <button className="btn-primary" style={{ color: '#fff' }}>{lang === 'en' ? 'Post admin news' : '관리자 뉴스 올리기'}</button>
           </form>
         </section>
       )}
 
       <section className="rounded-3xl border border-[#eadfD2] bg-white p-5 space-y-4">
-        <h2 className="font-semibold">전문가가 올린 뉴스</h2>
+        <h2 className="font-semibold">{lang === 'en' ? 'News posted by experts' : '전문가가 올린 뉴스'}</h2>
         {expertNews.map((row) => (
           <a key={row.id} href={'/news/' + row.id} className="flex justify-between gap-4 py-2 border-b border-[#f0e6da] text-sm">
-            <span>{row.title}</span><span>{row.published_on}</span>
+            <span>{label(row)}</span><span>{row.published_on}</span>
           </a>
         ))}
-        {expertNews.length === 0 && <p className="text-sm">아직 없습니다.</p>}
-        <form onSubmit={async (event) => { event.preventDefault(); const error = await save('expert', expertDraft); setExpertMessage(error || '전문가 뉴스로 올렸습니다.'); if (!error) setExpertDraft(empty) }} className="space-y-3 border-t border-[#f0e6da] pt-4">
-          <h3 className="font-semibold">전문가 뉴스 올리기</h3>
+        {expertNews.length === 0 && <p className="text-sm">{lang === 'en' ? 'None yet.' : '아직 없습니다.'}</p>}
+        <form onSubmit={async (event) => { event.preventDefault(); const error = await save('expert', expertDraft); setExpertMessage(error || (lang === 'en' ? 'Posted.' : '전문가 뉴스로 올렸습니다.')); if (!error) setExpertDraft(empty) }} className="space-y-3 border-t border-[#f0e6da] pt-4">
+          <h3 className="font-semibold">{lang === 'en' ? 'Post expert news' : '전문가 뉴스 올리기'}</h3>
           {fields(expertDraft, setExpertDraft)}
           {expertMessage && <p className="text-sm">{expertMessage}</p>}
-          <button className="btn-primary" style={{ color: '#fff' }}>전문가 뉴스 올리기</button>
+          <button className="btn-primary" style={{ color: '#fff' }}>{lang === 'en' ? 'Post expert news' : '전문가 뉴스 올리기'}</button>
         </form>
       </section>
     </div>
