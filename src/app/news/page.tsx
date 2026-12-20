@@ -6,12 +6,13 @@ import { createClient } from '@/lib/supabase/client'
 type Digest = { id: string; title: string; title_ko?: string | null; summary: string; published_on: string; source_name: string | null; source_url?: string | null; audience: string | null; country?: string | null; topic?: string | null }
 type Draft = { title: string; sourceName: string; sourceUrl: string; summary: string }
 const empty: Draft = { title: '', sourceName: '', sourceUrl: '', summary: '' }
+const pageSize = 3
 const help = ['미국', '독일', '일본', '한국', '중국', '사우디아라비아', '벨기에', '프랑스', '이탈리아', '대만']
 const receive = ['베트남', '인도', '인도네시아', '태국', '멕시코', '튀르키예', '폴란드', '브라질', '이집트', '방글라데시']
 const topicNames = ['원료', '시장', '필름', '연포장', '전자소재', '메디칼', '광학소재', '에너지', '자동차', '건축', '전기요금', '투자']
 
 function PlasticPages({ page, total, onChange }: { page: number; total: number; onChange: (next: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / 10))
+  const pages = Math.max(1, Math.ceil(total / pageSize))
   if (pages <= 1) return null
   const start = Math.max(1, Math.min(page - 4, pages - 9))
   const end = Math.min(pages, start + 9)
@@ -113,7 +114,7 @@ export default function NewsPage() {
           <tr className="bg-[var(--card)]">
             <th className="border border-[var(--border)] p-2 w-28">나라</th>
             <th className="border border-[var(--border)] p-2 w-24">분야</th>
-            <th className="border border-[var(--border)] p-2">중요 뉴스 10건</th>
+            <th className="border border-[var(--border)] p-2">중요 뉴스 3건</th>
           </tr>
         </thead>
         <tbody>
@@ -126,7 +127,7 @@ export default function NewsPage() {
               return (b.published_on || '').localeCompare(a.published_on || '')
             })
             const page = pageMap[key] || 1
-            const items = all.slice((page - 1) * 10, page * 10)
+            const items = all.slice((page - 1) * pageSize, page * pageSize)
             return (
               <tr key={key}>
                 {index === 0 && <td rowSpan={topicNames.length} className="border border-[var(--border)] p-2 align-top font-semibold">{name}</td>}
@@ -134,17 +135,17 @@ export default function NewsPage() {
                 <td className="border border-[var(--border)] p-2 align-top">
                   {items.length === 0 ? <span className="text-xs text-[var(--foreground)]/50">없음</span> : (
                     <>
-                      <ol className="list-decimal pl-4 space-y-2">
+                      <div className="space-y-2">
                         {items.map((row, rowIndex) => (
-                          <li key={row.id}>
-                            <span className="font-medium">{(page - 1) * 10 + rowIndex + 1}. {row.title_ko || row.title}</span>
+                          <div key={row.id}>
+                            <span className="font-medium">{(page - 1) * pageSize + rowIndex + 1}. {row.title_ko || row.title}</span>
                             <span className="block text-xs text-[var(--foreground)]/60">{row.published_on} · {row.source_name || '출처 없음'}</span>
                             {row.summary?.startsWith('세계 동향') && <span className="block text-xs">세계 동향으로 본 방향</span>}
                             {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)]">원문</a>}
                             <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">삭제</button>
-                          </li>
+                          </div>
                         ))}
-                      </ol>
+                      </div>
                       <PlasticPages page={page} total={all.length} onChange={(next) => setPageMap((prev) => ({ ...prev, [key]: next }))} />
                     </>
                   )}
@@ -166,7 +167,7 @@ export default function NewsPage() {
       {isAdmin && (
         <section className="card p-4 space-y-4">
           <h2 className="font-semibold">관리자 개인 검토</h2>
-          <p className="text-sm">각 칸은 중요한 10개만 보여 줍니다. 지난 자료는 아래 Plastic 번호를 누르면 볼 수 있고, 삭제하기 전까지 남아 있습니다.</p>
+          <p className="text-sm">각 칸은 중요한 3개만 보여 줍니다. 4번째부터는 아래 Plastic 번호를 누르면 볼 수 있습니다.</p>
           {board('도움을 주는 10개국', help)}
           {board('도움을 받는 10개국', receive)}
           {loose.length > 0 && (
