@@ -1,8 +1,14 @@
 {
   "crons": [
-    {
-      "path": "/api/news-daily",
-      "schedule": "0 21 * * *"
-    }
+    { "path": "/api/news-daily?part=0", "schedule": "0 21 * * *" },
+    { "path": "/api/news-daily?part=1", "schedule": "2 21 * * *" },
+    { "path": "/api/news-daily?part=2", "schedule": "4 21 * * *" },
+    { "path": "/api/news-daily?part=3", "schedule": "6 21 * * *" },
+    { "path": "/api/news-daily?part=4", "schedule": "8 21 * * *" },
+    { "path": "/api/news-daily?part=5", "schedule": "10 21 * * *" },
+    { "path": "/api/news-daily?part=6", "schedule": "12 21 * * *" },
+    { "path": "/api/news-daily?part=7", "schedule": "14 21 * * *" },
+    { "path": "/api/news-daily?part=8", "schedule": "16 21 * * *" },
+    { "path": "/api/news-daily?part=9", "schedule": "18 21 * * *" }
   ]
 }
