@@ -24,6 +24,7 @@ export default function NewsPage() {
       const ok = !!profile?.is_admin || !!profile?.approved
       setAllowed(ok)
       if (!ok) return
+      await fetch('/api/news-daily')
       const { data: news } = await supabase.from('news_digests').select('id, title, summary, published_on, source_name').order('published_on', { ascending: false })
       setRows(news || [])
     })
@@ -51,7 +52,7 @@ export default function NewsPage() {
     if (!word) return true
     return [row.title, row.summary, row.source_name].join(' ').toLowerCase().includes(word)
   })
-  const web = encodeURIComponent(q || 'extrusion coating')
+  const web = encodeURIComponent(q || 'plastic')
 
   if (allowed === null) return <p className="text-center py-10">확인 중...</p>
   if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">플라스틱 뉴스</h1><p>승인된 학생부터 볼 수 있습니다.</p></div>
@@ -60,12 +61,12 @@ export default function NewsPage() {
     <div className="max-w-3xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">플라스틱 뉴스</h1>
       <form onSubmit={search} className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="예: 압출코팅, extrusion coating" className="flex-1 px-3 py-2 border border-[var(--border)] rounded-lg bg-white" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="예: 생분해성, extrusion coating" className="flex-1 px-3 py-2 border border-[var(--border)] rounded-lg bg-white" />
         <button className="btn-primary" style={{ color: '#fff' }}>검색</button>
       </form>
       <div className="flex flex-wrap gap-4 text-sm">
         <a href={'https://www.google.com/search?q=' + web + '+news&tbm=nws'} target="_blank" rel="noreferrer">Google 뉴스</a>
-        <a href={'https://search.naver.com/search.naver?where=news&query=' + encodeURIComponent(q || '압출코팅')} target="_blank" rel="noreferrer">Naver 뉴스</a>
+        <a href={'https://search.naver.com/search.naver?where=news&query=' + encodeURIComponent(q || '플라스틱')} target="_blank" rel="noreferrer">Naver 뉴스</a>
         <a href={'https://news.search.yahoo.com/search?p=' + web} target="_blank" rel="noreferrer">Yahoo 뉴스</a>
       </div>
       <section className="card p-4">
