@@ -91,18 +91,9 @@ function memo(row: Row) {
 }
 
 function references(kind: string) {
-  if (kind === 'science') return {
-    docs: [{ title: '유럽연합 플라스틱 규정', note: '실험 논문이 나중에 규정 문장으로 이어지는지 보는 공식 페이지입니다.', url: 'https://environment.ec.europa.eu/topics/plastics_en' }],
-    books: [{ title: 'Plastic Waste and Recycling', note: '미세플라스틱과 재활용을 공장 가격과 분리해서 보는 책입니다.', url: book('Plastic Waste and Recycling Trevor Letcher') }],
-  }
-  if (kind === 'price') return {
-    docs: [{ title: '미국 에너지정보청 유가', note: '수지 값의 출발점인 원유 가격의 과거 통계입니다.', url: 'https://www.eia.gov/petroleum/' }],
-    books: [{ title: 'Duncan Seddon, Petrochemical Economics', note: '납사와 에탄이 수지 값으로 바뀌는 시간을 설명하는 책입니다.', url: book('Petrochemical Economics Duncan Seddon') }],
-  }
-  return {
-    docs: [{ title: 'Plastics Europe', note: '포장, 자동차, 건설 중 어디에 수지가 쓰이는지 보는 업계 설명입니다.', url: 'https://plasticseurope.org/' }],
-    books: [{ title: 'Strong, Plastics: Materials and Processing', note: '수지가 필름과 부품이 되는 순서입니다.', url: book('Strong Plastics Materials and Processing') }],
-  }
+  if (kind === 'science') return { docs: [{ title: '유럽연합 플라스틱 규정', note: '실험 논문이 나중에 규정 문장으로 이어지는지 보는 공식 페이지입니다.', url: 'https://environment.ec.europa.eu/topics/plastics_en' }] as LinkItem[], books: [{ title: 'Plastic Waste and Recycling', note: '미세플라스틱과 재활용을 공장 가격과 분리해서 보는 책입니다.', url: book('Plastic Waste and Recycling Trevor Letcher') }] }
+  if (kind === 'price') return { docs: [{ title: '미국 에너지정보청 유가', note: '수지 값의 출발점인 원유 가격의 과거 통계입니다.', url: 'https://www.eia.gov/petroleum/' }] as LinkItem[], books: [{ title: 'Duncan Seddon, Petrochemical Economics', note: '납사와 에탄이 수지 값으로 바뀌는 시간을 설명하는 책입니다.', url: book('Petrochemical Economics Duncan Seddon') }] }
+  return { docs: [{ title: 'Plastics Europe', note: '포장, 자동차, 건설 중 어디에 수지가 쓰이는지 보는 업계 설명입니다.', url: 'https://plasticseurope.org/' }] as LinkItem[], books: [{ title: 'Strong, Plastics: Materials and Processing', note: '수지가 필름과 부품이 되는 순서입니다.', url: book('Strong Plastics Materials and Processing') }] }
 }
 
 export default function NewsDetailPage() {
@@ -165,6 +156,21 @@ export default function NewsDetailPage() {
         <h1 className="text-2xl font-bold">{title}</h1>
         <p className="text-sm mt-2">출처: {row.source_name || '원문 매체'} ({row.published_on}) · {row.country || '나라 미정'} · {row.topic || '분야 미정'}</p>
         <p className="mt-4 text-sm leading-7">아래는 이 제목이 한국에서 수지를 사서 필름이나 포장을 만드는 사람에게 무슨 뜻인지를 풀어 쓴 글입니다. 기사 문장을 그대로 번역한 것이 아니므로, 퍼센트와 회사 이름은 원문에서 확인하세요.</p>
+        <div className="mt-4 rounded-xl border border-[var(--border)] bg-white/70 p-4 text-sm leading-8">
+          <p className="font-semibold">이 제목을 한글로 정리하면</p>
+          {kind === 'price' ? (
+            <>
+              <p className="mt-2">{row.source_name || '이 매체'}의 「{title}」는 중동 분쟁으로 원유와 납사 공급이 흔들리면 플라스틱 수지 구매가가 오를 수 있다는 소식입니다. 폴리에틸렌과 폴리프로필렌은 원유에서 나온 납사로 만들거나, 미국 셰일가스에서 나온 에탄으로 만듭니다. 중동 분쟁은 납사 쪽을 먼저 움직입니다. 미국 에탄으로 만든 폴리에틸렌까지 같은 폭으로 오른다는 뜻은 아닙니다.</p>
+              <p className="mt-2">한국 공장에서 볼 일은 세 가지입니다. 지금 사는 수지가 납사 계열인지 에탄 계열인지, 아직 발주하지 않은 수량이 얼마인지, 이번 달 납품 단가를 고객과 바꿀 수 있는 계약인지입니다. 이미 계약된 도착분은 돌리기 어렵습니다. 단가 조정 조항이 없으면 오른 수지 값은 공장이 먼저 부담합니다. 수지 대금은 원료 회사에 먼저 나가고, 필름과 포장 대금은 고객에게 나중에 들어오기 때문입니다.</p>
+              <p className="mt-2">기사에 있는 퍼센트, 회사 이름, 적용 기간은 여기에 적지 않았습니다. 그 숫자는 원문에서 확인하세요. 아래 항목은 같은 뜻을 구매, 계약, 주변 나라로 다시 나눈 것입니다.</p>
+            </>
+          ) : kind === 'science' ? (
+            <p className="mt-2">이 글은 수지 가격이 아니라, 공기 중 아주 작은 플라스틱이 어떤 수지인지 가리는 실험입니다. GC-MS는 열로 분해한 조각의 질량으로 종류를 좁히고, ATR-FTIR은 적외선 흡수로 그 결과를 다시 확인합니다. 검출량을 수출 금지 기준으로 쓰지 마시고, 분진의 수지 이름을 고객에게 답할 수 있는지만 보면 됩니다.</p>
+          ) : (
+            <p className="mt-2">{row.source_name || '이 매체'}의 「{title}」가 {row.country || '해당 국가'}의 {row.topic || '분야'}에서 가격, 규정, 설비, 실험 중 무엇인지 먼저 정한 뒤 아래 항목을 읽으면 됩니다. 기사 문장은 옮기지 않았습니다.</p>
+          )}
+          {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="inline-block mt-3 text-[var(--accent)]">원문 기사 읽기</a>}
+        </div>
         {sections.map((section) => (
           <section key={section.h} className="mt-6">
             <button type="button" className="text-lg font-semibold" onClick={() => setOpen(open === section.h ? null : section.h)}>{section.h} <span className="text-sm font-normal text-[var(--accent)]">{open === section.h ? '접기' : '자세히'}</span></button>
@@ -174,7 +180,7 @@ export default function NewsDetailPage() {
         ))}
         <section className="mt-8">
           <h2 className="text-lg font-semibold">같은 종류의 다른 제목</h2>
-          <p className="mt-2 text-sm leading-7">가격 기사 밑에는 가격 기사만, 실험 논문 밑에는 실험 논문만 둡니다. 거미줄 분석과 중동 수지 값을 같은 사건으로 적지 않습니다.</p>
+          <p className="mt-2 text-sm leading-7">가격 기사 밑에는 가격 기사만, 실험 논문 밑에는 실험 논문만 둡니다.</p>
           <div className="mt-3 space-y-2">{sameKind.map((item) => <a key={item.id} href={'/news/' + item.id} className="block text-sm">{item.published_on} · {item.country} · {item.title_ko || item.title}</a>)}{sameKind.length === 0 && <p className="text-sm">같은 종류의 저장된 제목이 아직 없습니다.</p>}</div>
         </section>
         <section className="mt-8">
