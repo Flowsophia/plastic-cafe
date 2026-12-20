@@ -15,9 +15,6 @@ export default function NewsPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [isExpert, setIsExpert] = useState(false)
   const [rows, setRows] = useState<Digest[]>([])
-  const [group, setGroup] = useState<'help' | 'receive'>('help')
-  const [country, setCountry] = useState('전체')
-  const [topic, setTopic] = useState('전체')
   const [adminDraft, setAdminDraft] = useState<Draft>(empty)
   const [expertDraft, setExpertDraft] = useState<Draft>(empty)
   const [adminMessage, setAdminMessage] = useState('')
@@ -64,10 +61,10 @@ export default function NewsPage() {
     setRows((prev) => prev.filter((row) => row.id !== id))
   }
 
-  const names = group === 'help' ? help : receive
-  const adminNews = rows.filter((row) => row.audience !== 'expert' && (country === '전체' || row.country === country) && (topic === '전체' || row.topic === topic) && (country !== '전체' || !row.country || names.includes(row.country)))
-  const expertNews = rows.filter((row) => row.audience === 'expert')
   const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white'
+  const adminRows = rows.filter((row) => row.audience !== 'expert')
+  const expertNews = rows.filter((row) => row.audience === 'expert')
+  const loose = adminRows.filter((row) => !row.country || !topicNames.includes(row.topic || ''))
 
   const fields = (draft: Draft, setDraft: (next: Draft) => void) => (
     <>
@@ -78,39 +75,69 @@ export default function NewsPage() {
     </>
   )
 
+  const board = (caption: string, names: string[]) => (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm bg-white/80">
+        <caption className="caption-top text-left font-semibold py-2">{caption}</caption>
+        <thead>
+          <tr className="bg-[var(--card)]">
+            <th className="border border-[var(--border)] p-2 w-28">나라</th>
+            <th className="border border-[var(--border)] p-2 w-24">분야</th>
+            <th className="border border-[var(--border)] p-2">뉴스 10건</th>
+          </tr>
+        </thead>
+        <tbody>
+          {names.flatMap((name) => topicNames.map((topic, index) => {
+            const items = adminRows.filter((row) => row.country === name && row.topic === topic).slice(0, 10)
+            return (
+              <tr key={name + topic}>
+                {index === 0 && <td rowSpan={topicNames.length} className="border border-[var(--border)] p-2 align-top font-semibold">{name}</td>}
+                <td className="border border-[var(--border)] p-2 align-top">{topic}<span className="block text-xs text-[var(--foreground)]/50">{items.length}/10</span></td>
+                <td className="border border-[var(--border)] p-2 align-top">
+                  {items.length === 0 ? <span className="text-xs text-[var(--foreground)]/50">없음</span> : (
+                    <ol className="list-decimal pl-4 space-y-2">
+                      {items.map((row) => (
+                        <li key={row.id}>
+                          <span className="font-medium">{row.title_ko || row.title}</span>
+                          <span className="block text-xs text-[var(--foreground)]/60">{row.published_on} · {row.source_name || '출처 없음'}</span>
+                          {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)]">원문</a>}
+                          <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">삭제</button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </td>
+              </tr>
+            )
+          }))}
+        </tbody>
+      </table>
+    </div>
+  )
+
   if (!ready) return <p className="text-center py-10">확인 중...</p>
   if (!isAdmin && !isExpert) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">플라스틱 뉴스</h1><p>관리자 뉴스와 전문가 뉴스는 해당 등급만 볼 수 있습니다.</p></div>
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
+    <div className="max-w-5xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">플라스틱 뉴스</h1>
       {isAdmin && (
-        <section className="card p-4 space-y-3">
+        <section className="card p-4 space-y-4">
           <h2 className="font-semibold">관리자 개인 검토</h2>
-          <p className="text-sm">이 칸은 관리자만 봅니다. 회원에게 공개되지 않습니다. 개인 검토용이라는 표시만으로 저작권 책임이 없어지지는 않아서, 기사 본문과 3,000자 번역은 저장하지 않습니다. 나라, 주제, 한글 제목, 원문 제목, 링크만 남고 직접 삭제하기 전까지 쌓입니다.</p>
-          <p className="text-sm">도움을 주는 나라는 원료·설비·기술·자본을 주로 공급하는 나라입니다. 도움을 받는 나라는 공장·원료·투자를 주로 받아들이는 나라입니다. 공식 순위가 아닙니다.</p>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => { setGroup('help'); setCountry('전체') }} className="btn-primary" style={{ color: '#fff' }}>도움을 주는 10개국</button>
-            <button type="button" onClick={() => { setGroup('receive'); setCountry('전체') }} className="btn-primary" style={{ color: '#fff' }}>도움을 받는 10개국</button>
-          </div>
-          <div className="flex flex-wrap gap-2 text-sm">
-            <button type="button" onClick={() => setCountry('전체')}>전체</button>
-            {names.map((name) => <button type="button" key={name} onClick={() => setCountry(name)} className={country === name ? 'font-bold text-[var(--accent)]' : ''}>{name}</button>)}
-          </div>
-          <div className="flex flex-wrap gap-2 text-sm">
-            <button type="button" onClick={() => setTopic('전체')}>모든 주제</button>
-            {topicNames.map((name) => <button type="button" key={name} onClick={() => setTopic(name)} className={topic === name ? 'font-bold text-[var(--accent)]' : ''}>{name}</button>)}
-          </div>
-          {adminNews.map((row) => (
-            <article key={row.id} className="border-t border-[var(--border)] py-3 text-sm">
-              <p className="text-xs text-[var(--foreground)]/60">{row.published_on} · {row.country || '나라 미정'} · {row.topic || '주제 미정'} · {row.source_name}</p>
-              <a href={'/news/' + row.id} className="font-semibold">{row.title_ko || row.title}</a>
-              <p className="text-xs">{row.title}</p>
-              {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-[var(--accent)]">원문 링크</a>}
-              <button type="button" onClick={() => remove(row.id)} className="block text-xs text-red-600 mt-1">삭제</button>
-            </article>
-          ))}
-          {adminNews.length === 0 && <p className="text-sm">이 조건의 저장된 제목이 아직 없습니다. 아침 수집 뒤 쌓입니다.</p>}
+          <p className="text-sm">위 표는 도움을 주는 10개국, 아래 표는 도움을 받는 10개국입니다. 각 나라 안에 분야가 나뉘고, 한 칸에 뉴스 10건이 보입니다. 나라와 분야가 없는 예전 글은 표에 넣지 않습니다.</p>
+          {board('도움을 주는 10개국', help)}
+          {board('도움을 받는 10개국', receive)}
+          {loose.length > 0 && (
+            <div>
+              <h3 className="font-semibold mb-2">나라·분야가 없는 이전 뉴스</h3>
+              {loose.slice(0, 20).map((row) => (
+                <p key={row.id} className="text-sm py-1 border-b border-[var(--border)]">
+                  {row.title_ko || row.title}
+                  <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">삭제</button>
+                </p>
+              ))}
+            </div>
+          )}
           <form onSubmit={async (event) => { event.preventDefault(); const error = await save('admin', adminDraft); setAdminMessage(error || '관리자 메모를 올렸습니다.'); if (!error) setAdminDraft(empty) }} className="space-y-3 border-t border-[var(--border)] pt-4">
             <h3 className="font-semibold">관리자 메모 직접 올리기</h3>
             {fields(adminDraft, setAdminDraft)}
@@ -135,7 +162,6 @@ export default function NewsPage() {
           <button className="btn-primary" style={{ color: '#fff' }}>전문가 뉴스 올리기</button>
         </form>
       </section>
-      <p className="text-xs text-[var(--foreground)]/60">게시물의 수정·삭제나 링크 제외를 원하시면 asiafield@msn.com 으로 연락해 주세요. 기사 사진과 원문 본문은 가져오지 않습니다.</p>
     </div>
   )
 }
