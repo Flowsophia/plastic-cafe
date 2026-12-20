@@ -40,6 +40,10 @@ export default function TermsPage() {
 
       <h2 className="text-lg font-semibold">11. 회원의 권리와 사이트 자료</h2>
       <p>정보 열람, 정정, 삭제 요청은 asiafield@msn.com 으로 보냅니다. www.plastic.pe.kr의 글, 요약, 계산 화면, 회원 자료는 무단 수집·복제·배포·자동 스크랩을 금합니다. 회원이 올린 글의 책임은 그 회원에게 있습니다.</p>
+
+      <h2 className="text-lg font-semibold">12. 화상회의와 앞으로 생기는 서비스</h2>
+      <p>소통에서 알리는 화상회의는 Zoom, Microsoft Teams, Google Meet, Cisco Webex, Jitsi Meet, Discord, 카카오톡, FaceTime과 그 밖에 회원이 고른 외부 프로그램에서 열립니다. plastic.pe.kr은 회의를 대신 열거나 녹화하지 않고, 시간과 링크를 회원에게 전달할 뿐입니다.</p>
+      <p>각 프로그램의 무료 시간, 계정, 링크, 화면 공유, 녹화, 참가자 초대는 그 회사의 규칙과 신청한 회원의 책임입니다. 회사가 무료 시간을 바꾸거나, 아직 이 사이트에 없는 새로운 서비스가 생겨도 같습니다. 신청자와 참가자가 그 서비스를 쓰는 책임은 본인에게 있고, plastic.pe.kr은 그 회의 내용과 결과에 책임지기 어렵습니다.</p>
     </article>
   )
 }
