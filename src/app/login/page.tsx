@@ -36,7 +36,11 @@ export default function LoginPage() {
   }
 
   const sendReset = async () => {
-    if (!email) return setMessage('비밀번호를 찾을 이메일을 먼저 적으세요.')
+    if (!email) {
+      setBad(true)
+      setMessage('비밀번호를 찾을 이메일을 먼저 적으세요.')
+      return
+    }
     setBad(false)
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: 'https://www.plastic.pe.kr/login' })
     setMessage(error ? korean(error.message) : '비밀번호 재설정 메일을 보냈습니다. 메일함을 확인하세요.')
@@ -44,7 +48,11 @@ export default function LoginPage() {
   }
 
   const sendConfirm = async () => {
-    if (!email) return setMessage('확인 메일을 받을 이메일을 먼저 적으세요.')
+    if (!email) {
+      setBad(true)
+      setMessage('확인 메일을 받을 이메일을 먼저 적으세요.')
+      return
+    }
     setBad(false)
     const { error } = await supabase.auth.resend({ type: 'signup', email })
     setMessage(error ? korean(error.message) : '가입 확인 메일을 다시 보냈습니다.')
@@ -67,9 +75,10 @@ export default function LoginPage() {
         <button type="submit" disabled={loading} className="btn-primary w-full">{loading ? '로그인 중...' : '로그인'}</button>
         <div className="flex justify-between text-sm">
           <button type="button" onClick={sendReset} className="text-[var(--accent)]">비밀번호 찾기</button>
+          <a href="/recover" className="text-[var(--accent)]">아이디 찾기</a>
           <button type="button" onClick={sendConfirm} className="text-[var(--accent)]">확인 메일 다시 받기</button>
         </div>
-        <p className="text-xs text-[var(--foreground)]/60">로그인 아이디는 가입할 때 적은 이메일입니다. 따로 만들지 않습니다.</p>
+        <p className="text-xs text-[var(--foreground)]/60">로그인 아이디는 가입할 때 적은 이메일입니다. 이메일을 모르면 아이디 찾기에서 가입 정보를 확인합니다.</p>
       </form>
       <p className="text-center mt-4 text-sm">계정이 없으신가요? <a href="/signup" className="text-[var(--accent)]">회원가입</a></p>
     </div>
