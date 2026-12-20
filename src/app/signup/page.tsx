@@ -21,7 +21,6 @@ export default function SignupPage() {
   const [department, setDepartment] = useState('')
   const [intro, setIntro] = useState('')
   const [level, setLevel] = useState('industry')
-  const [files, setFiles] = useState<File[]>([])
   const [agree, setAgree] = useState(false)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -78,20 +77,9 @@ export default function SignupPage() {
         agreed_terms: true,
         agreed_at: new Date().toISOString(),
       })
-
-      for (const file of files) {
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-        const path = `${data.user.id}/${Date.now()}_${safeName}`
-        const { error: uploadError } = await supabase.storage.from('applications').upload(path, file)
-        if (!uploadError) {
-          await supabase.from('application_files').insert({ user_id: data.user.id, file_path: path, file_name: file.name })
-        }
-      }
     }
 
-    setMessage(data.session
-      ? '신청이 접수되었습니다. 관리자가 자료를 검토해 승인한 뒤에 게시판을 볼 수 있습니다.'
-      : '가입 메일을 확인한 뒤 로그인해 주세요. 로그인 후에 자료 검토가 이어집니다.')
+    setMessage('신청이 접수되었습니다. 등급 자료가 있으면 asiafield@msn.com 으로 보내 주세요. 제목에 가입 이메일을 적어 주시면 됩니다. 사이트에는 글자 정보만 남고, 첨부파일은 저장하지 않습니다.')
     setLoading(false)
   }
 
@@ -131,10 +119,7 @@ export default function SignupPage() {
               <span><strong>{item.label}</strong> · {item.hint}</span>
             </label>
           ))}
-          <div>
-            <label className="block text-sm mb-1">관련 자료가 있으면 첨부해 주세요. 없어도 됩니다.</label>
-            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFiles(Array.from(e.target.files || []))} className={field} />
-          </div>
+          <p className="text-sm">등급을 확인할 자료가 있으면 사이트에 올리지 말고 <a href="mailto:asiafield@msn.com" className="text-[var(--accent)]">asiafield@msn.com</a>으로 보내 주세요. 메일 제목에 가입 이메일을 적어 주시면 됩니다. 자료가 없어도 신청할 수 있습니다.</p>
         </fieldset>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" required />
