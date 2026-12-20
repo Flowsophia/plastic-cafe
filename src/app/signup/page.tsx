@@ -10,6 +10,13 @@ const levels = [
   { id: 'student', label: '학생', hint: '학교에서 플라스틱을 공부하고 계신 분입니다. 공부하시는 분야를 짧게 적어 주셔도 됩니다.' },
 ]
 
+function withSite(value: string) {
+  const text = value.trim()
+  if (!text) return ''
+  if (/^https?:\/\//i.test(text)) return text
+  return 'https://' + text.replace(/^\/+/, '')
+}
+
 export default function SignupPage() {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -42,7 +49,7 @@ export default function SignupPage() {
       full_name: name.trim(),
       phone: phone.trim(),
       company_name: companyName.trim(),
-      company_website: companyWebsite.trim(),
+      company_website: withSite(companyWebsite),
       job_title: jobTitle.trim(),
       department: department.trim(),
       intro: intro.trim(),
@@ -100,7 +107,11 @@ export default function SignupPage() {
         </fieldset>
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-[var(--foreground)]/60">선택 정보</legend>
-          <div><label className="block text-sm mb-1">회사 웹사이트</label><input type="url" value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} className={field} placeholder="https://" /></div>
+          <div>
+            <label className="block text-sm mb-1">회사 웹사이트</label>
+            <input value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} className={field} placeholder="www.company.com" />
+            <p className="text-xs mt-1 text-[var(--foreground)]/60">http:// 는 적지 않으셔도 됩니다.</p>
+          </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div><label className="block text-sm mb-1">직급</label><input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={field} /></div>
             <div><label className="block text-sm mb-1">부서</label><input value={department} onChange={(e) => setDepartment(e.target.value)} className={field} /></div>
