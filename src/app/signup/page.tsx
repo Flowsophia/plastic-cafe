@@ -9,6 +9,13 @@ const levels = [
   { id: 'industry', label: '업종 종사자', hint: '관련 회사에서 일하시거나 사업을 하시는 분입니다. 회사와 하시는 일을 짧게 소개해 주세요.' },
   { id: 'student', label: '학생', hint: '학교에서 플라스틱을 공부하고 계신 분입니다. 공부하시는 분야를 짧게 적어 주셔도 됩니다.' },
 ]
+const motives = [
+  { id: 'share', label: '현장에서 배운 기술을 나누고 싶어서' },
+  { id: 'ask', label: '불량과 가공 문제를 묻고 싶어서' },
+  { id: 'meet', label: '같은 업종 사람들과 이야기하고 싶어서' },
+  { id: 'study', label: '플라스틱 공부와 자료를 보고 싶어서' },
+  { id: 'custom', label: '직접 입력' },
+]
 
 function withSite(value: string) {
   const text = value.trim()
@@ -23,16 +30,22 @@ export default function SignupPage() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
+  const [show1, setShow1] = useState(false)
+  const [show2, setShow2] = useState(false)
   const [companyName, setCompanyName] = useState('')
   const [companyWebsite, setCompanyWebsite] = useState('')
   const [jobTitle, setJobTitle] = useState('')
   const [department, setDepartment] = useState('')
   const [intro, setIntro] = useState('')
+  const [motive, setMotive] = useState('share')
+  const [motiveText, setMotiveText] = useState('')
   const [level, setLevel] = useState('industry')
   const [agree, setAgree] = useState(false)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [isError, setIsError] = useState(false)
+  const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white text-[var(--foreground)]'
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,11 +54,42 @@ export default function SignupPage() {
       setMessage('이용과 개인정보 안내에 동의해야 가입할 수 있습니다.')
       return
     }
+    if (password !== password2) {
+      setIsError(true)
+      setMessage('비밀번호와 비밀번호 확인이 같지 않습니다.')
+      return
+    }
+    if (motive === 'custom' && !motiveText.trim()) {
+      setIsError(true)
+      setMessage('가입 동기를 직접 적어 주세요.')
+      return
+    }
     setLoading(true)
     setMessage('')
     setIsError(false)
 
     const supabase = createClient()
+    const taken = await supabase.rpc('signup_taken', { p_nick: nick.trim(), p_email: email.trim() })
+    if (taken.error) {
+      setIsError(true)
+      setMessage(taken.error.message)
+      setLoading(false)
+      return
+    }
+    if (taken.data === 'nick') {
+      setIsError(true)
+      setMessage('이미 있는 닉네임입니다. 다른 닉네임을 적어 주세요.')
+      setLoading(false)
+      return
+    }
+    if (taken.data === 'email') {
+      setIsError(true)
+      setMessage('이미 가입된 이메일입니다. 한 사람당 아이디는 하나입니다.')
+      setLoading(false)
+      return
+    }
+
+    const why = motive === 'custom' ? motiveText.trim() : motives.find((item) => item.id === motive)?.label || ''
     const profile = {
       full_name: name.trim(),
       nickname: nick.trim(),
@@ -55,6 +99,7 @@ export default function SignupPage() {
       job_title: jobTitle.trim(),
       department: department.trim(),
       intro: intro.trim(),
+      motivation: why,
       member_level: level,
     }
 
@@ -66,7 +111,7 @@ export default function SignupPage() {
 
     if (error || !data.user) {
       setIsError(true)
-      setMessage(error?.message || '가입에 실패했습니다.')
+      setMessage(/already/i.test(error?.message || '') ? '이미 가입된 이메일입니다. 한 사람당 아이디는 하나입니다.' : (error?.message || '가입에 실패했습니다.'))
       setLoading(false)
       return
     }
@@ -82,6 +127,7 @@ export default function SignupPage() {
         job_title: profile.job_title || null,
         department: profile.department || null,
         intro: profile.intro || null,
+        motivation: why,
         member_level: level,
         login_email: email.trim(),
         approved: false,
@@ -90,28 +136,62 @@ export default function SignupPage() {
       })
     }
 
-    setMessage('신청 메일을 보냈습니다. 메일함의 확인 링크를 눌러야 이메일이 본인 것으로 확인되고, 그 다음에야 관리자에게 가입 신청이 보입니다. 이름, 닉네임, 전화번호, 회사 이름은 아이디를 찾을 때 그대로 필요합니다.')
+    setMessage('신청 메일을 보냈습니다. 메일함의 확인 링크를 눌러야 이메일이 본인 것으로 확인되고, 그 다음에야 관리자에게 가입 신청이 보입니다.')
     setLoading(false)
   }
-
-  const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white text-[var(--foreground)]'
 
   return (
     <div className="max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-2 text-center">회원가입</h1>
-      <p className="text-sm text-center mb-3 text-[var(--foreground)]/70">이메일 확인 전에는 관리자에게 가입 신청이 전달되지 않습니다.</p>
-      <p className="text-sm text-center mb-3">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 가입한 내용과 같아야 합니다. 닉네임은 등급 이름이 아닙니다.</p>
+      <p className="text-sm text-center mb-3 text-[var(--foreground)]/70">이메일 확인 전에는 관리자에게 가입 신청이 전달되지 않습니다. 이메일 하나는 한 사람만 쓸 수 있습니다.</p>
+      <p className="text-sm text-center mb-3">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 가입한 내용과 같아야 합니다. 닉네임은 등급 이름이 아니며, 이미 있는 닉네임은 쓸 수 없습니다.</p>
       <p className="text-sm text-center mb-6">화상회의를 신청하면 Zoom, Teams 등 외부 프로그램을 사용합니다. 무료 시간과 링크를 지키는 책임은 신청한 회원에게 있고, 앞으로 생기는 서비스도 같으며 plastic.pe.kr은 책임지지 않습니다.</p>
       <form onSubmit={handleSignup} className="card p-6 space-y-6">
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-[var(--accent)]">기본 정보</legend>
           <div><label className="block text-sm mb-1">이름</label><input value={name} onChange={(e) => setName(e.target.value)} className={field} required /></div>
-          <div><label className="block text-sm mb-1">닉네임</label><input value={nick} onChange={(e) => setNick(e.target.value)} className={field} required /></div>
+          <div>
+            <label className="block text-sm mb-1">닉네임</label>
+            <input value={nick} onChange={(e) => setNick(e.target.value)} className={field} required />
+            <p className="text-xs mt-1 text-[var(--foreground)]/60">다른 회원이 이미 쓰는 닉네임은 가입되지 않습니다.</p>
+          </div>
           <div><label className="block text-sm mb-1">전화번호</label><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} required placeholder="010-0000-0000" /></div>
-          <div><label className="block text-sm mb-1">이메일</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} required /></div>
-          <div><label className="block text-sm mb-1">비밀번호</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} required minLength={6} /></div>
+          <div>
+            <label className="block text-sm mb-1">이메일</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} required />
+            <p className="text-xs mt-1 text-[var(--foreground)]/60">한 사람당 아이디는 하나입니다. 가입된 이메일은 다시 쓸 수 없습니다.</p>
+          </div>
+          <div>
+            <label className="block text-sm mb-1">비밀번호</label>
+            <div className="relative">
+              <input type={show1 ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} className={field + ' pr-16'} required minLength={6} />
+              <button type="button" onClick={() => setShow1((prev) => !prev)} className="absolute right-3 top-2 text-xs text-[#8a5a32]">{show1 ? '숨기기' : '보기'}</button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm mb-1">비밀번호 확인</label>
+            <div className="relative">
+              <input type={show2 ? 'text' : 'password'} value={password2} onChange={(e) => setPassword2(e.target.value)} className={field + ' pr-16'} required minLength={6} />
+              <button type="button" onClick={() => setShow2((prev) => !prev)} className="absolute right-3 top-2 text-xs text-[#8a5a32]">{show2 ? '숨기기' : '보기'}</button>
+            </div>
+            <p className="text-xs mt-1 text-[var(--foreground)]/60">위 비밀번호와 같게 한 번 더 적으세요. 보기를 누르면 글자가 보입니다.</p>
+          </div>
           <div><label className="block text-sm mb-1">회사 이름</label><input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={field} required /></div>
         </fieldset>
+
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-semibold text-[var(--accent)]">가입 동기</legend>
+          {motives.map((item) => (
+            <label key={item.id} className="flex items-start gap-2 text-sm">
+              <input type="radio" name="motive" value={item.id} checked={motive === item.id} onChange={() => setMotive(item.id)} className="mt-1" />
+              <span>{item.label}</span>
+            </label>
+          ))}
+          {motive === 'custom' && (
+            <textarea value={motiveText} onChange={(e) => setMotiveText(e.target.value)} rows={3} maxLength={300} className={field} placeholder="가입하려는 이유를 직접 적어 주세요." required />
+          )}
+        </fieldset>
+
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-[var(--foreground)]/60">선택 정보</legend>
           <div>
@@ -129,6 +209,7 @@ export default function SignupPage() {
             <p className="text-xs text-right mt-1">{intro.length}/500</p>
           </div>
         </fieldset>
+
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-[var(--accent)]">등급</legend>
           {levels.map((item) => (
