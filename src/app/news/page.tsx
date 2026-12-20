@@ -96,6 +96,7 @@ export default function NewsPage() {
           ))}
         </section>
       )}
+      <p className="text-xs text-[var(--foreground)]/60">본 뉴스 큐레이션은 정보 공유 목적의 단순 사실 요약 및 링크 제공 서비스입니다. 게시물의 수정·삭제나 링크 제외를 원하시는 권리자께서는 asiafield@msn.com 으로 연락해 주시면 확인 후 신속히 조치하겠습니다. 기사 사진과 원문 본문은 가져오지 않습니다.</p>
     </div>
   )
 }
