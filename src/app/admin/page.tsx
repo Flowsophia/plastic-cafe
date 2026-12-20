@@ -2,109 +2,142 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
+
+type Profile = { id: string; nickname?: string | null; full_name?: string | null; phone?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; intro?: string | null; member_level?: string | null; approved?: boolean | null; is_admin?: boolean | null; created_at?: string | null }
+type Post = { id: string; title: string; created_at: string; view_count: number | null; like_count: number | null; user_id: string }
+type Visit = { id: string; visited_at: string; ip: string | null; country_header: string | null; city: string | null; path: string | null; timezone: string | null; referrer: string | null }
+type Task = { id: string; body: string; done: boolean; created_at: string }
+
+const levels = [
+  { id: 'student', name: '학생' },
+  { id: 'industry', name: '업종 종사자' },
+  { id: 'semi', name: '준전문가' },
+  { id: 'expert', name: '전문가' },
+]
+const levelName = (id?: string | null) => levels.find((item) => item.id === id)?.name || '미정'
 
 export default function AdminPage() {
-  const [posts, setPosts] = useState<any[]>([])
-  const [users, setUsers] = useState<any[]>([])
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const supabase = createClient()
-  const router = useRouter()
+  const [ready, setReady] = useState(false)
+  const [allowed, setAllowed] = useState(false)
+  const [people, setPeople] = useState<Profile[]>([])
+  const [posts, setPosts] = useState<Post[]>([])
+  const [visits, setVisits] = useState<Visit[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [note, setNote] = useState('')
+  const [message, setMessage] = useState('')
 
-  useEffect(() => {
-    const check = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) {
-        router.push('/login')
-        return
-      }
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', user.id)
-        .single()
-
-      if (!profile?.is_admin) {
-        alert('관리자만 접근할 수 있습니다.')
-        router.push('/')
-        return
-      }
-
-      setIsAdmin(true)
-
-      const { data: postData } = await supabase
-        .from('posts')
-        .select('id, title, created_at, user_id, view_count, like_count')
-        .order('created_at', { ascending: false })
-        .limit(100)
-
-      const { data: userData } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false })
-
-      setPosts(postData || [])
-      setUsers(userData || [])
-      setLoading(false)
-    }
-    check()
-  }, [])
-
-  const deletePost = async (id: string) => {
-    if (!confirm('이 글을 삭제하시겠습니까?')) return
-    await supabase.from('posts').delete().eq('id', id)
-    setPosts(posts.filter(p => p.id !== id))
+  const load = async () => {
+    const supabase = createClient()
+    const { data: auth } = await supabase.auth.getUser()
+    if (!auth.user) return setReady(true)
+    const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', auth.user.id).single()
+    if (!me?.is_admin) return setReady(true)
+    setAllowed(true)
+    const [users, writings, seen, jobs] = await Promise.all([
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('posts').select('id, title, created_at, view_count, like_count, user_id').order('view_count', { ascending: false }).limit(30),
+      supabase.from('site_visits').select('id, visited_at, ip, country_header, city, path, timezone, referrer').order('visited_at', { ascending: false }).limit(40),
+      supabase.from('admin_tasks').select('*').order('created_at', { ascending: false }),
+    ])
+    setPeople((users.data || []) as Profile[])
+    setPosts((writings.data || []) as Post[])
+    setVisits((seen.data || []) as Visit[])
+    setTasks((jobs.data || []) as Task[])
+    setReady(true)
   }
 
-  const toggleAdmin = async (userId: string, current: boolean) => {
-    await supabase.from('profiles').update({ is_admin: !current }).eq('id', userId)
-    setUsers(users.map(u => u.id === userId ? { ...u, is_admin: !current } : u))
+  useEffect(() => { load() }, [])
+
+  const savePerson = async (person: Profile, patch: Partial<Profile>) => {
+    const supabase = createClient()
+    const { error } = await supabase.from('profiles').update(patch).eq('id', person.id)
+    setMessage(error ? error.message : '저장했습니다.')
+    if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, ...patch } : item))
   }
 
-  if (loading) return <p className="text-center py-10">확인 중...</p>
-  if (!isAdmin) return null
+  const addTask = async () => {
+    const body = note.trim()
+    if (!body) return
+    const supabase = createClient()
+    const { error } = await supabase.from('admin_tasks').insert({ body })
+    setMessage(error ? error.message : '할 일을 넣었습니다.')
+    if (!error) { setNote(''); load() }
+  }
+
+  const toggleTask = async (task: Task) => {
+    const supabase = createClient()
+    await supabase.from('admin_tasks').update({ done: !task.done }).eq('id', task.id)
+    setTasks((prev) => prev.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))
+  }
+
+  if (!ready) return <p className="text-center py-10">확인 중...</p>
+  if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리자</h1><p>관리자로 로그인한 뒤에 열 수 있습니다.</p></div>
+
+  const waiting = people.filter((person) => !person.approved && !person.is_admin)
+  const nameOf = (id: string) => people.find((person) => person.id === id)?.full_name || people.find((person) => person.id === id)?.nickname || '회원'
 
   return (
-    <div className="space-y-10">
-      <h1 className="text-2xl font-bold">관리자 페이지</h1>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <h1 className="text-2xl font-bold">관리자</h1>
+      <p className="text-sm">승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visits.length}건</p>
+      {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
-      <section>
-        <h2 className="text-lg font-semibold mb-4">최근 게시글</h2>
-        <div className="space-y-2">
-          {posts.map((p) => (
-            <div key={p.id} className="card p-4 flex justify-between items-center">
-              <div>
-                <div className="font-medium">{p.title}</div>
-                <div className="text-xs text-[var(--foreground)]/50">
-                  {new Date(p.created_at).toLocaleDateString('ko-KR')} · 조회 {p.view_count} · ❤️ {p.like_count}
-                </div>
-              </div>
-              <button onClick={() => deletePost(p.id)} className="text-sm text-red-500">삭제</button>
-            </div>
-          ))}
+      <section className="card p-5 space-y-3">
+        <h2 className="font-semibold">할 일</h2>
+        <div className="flex gap-2">
+          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="처리할 내용을 적으세요" className="flex-1 px-3 py-2 border border-[#eadfD2] rounded-xl bg-white" />
+          <button type="button" onClick={addTask} className="btn-primary" style={{ color: '#fff' }}>추가</button>
         </div>
+        {tasks.map((task) => (
+          <label key={task.id} className="flex gap-2 text-sm">
+            <input type="checkbox" checked={task.done} onChange={() => toggleTask(task)} />
+            <span className={task.done ? 'line-through opacity-60' : ''}>{task.body}</span>
+          </label>
+        ))}
+        {tasks.length === 0 && <p className="text-sm">적힌 할 일이 없습니다.</p>}
       </section>
 
-      <section>
-        <h2 className="text-lg font-semibold mb-4">회원 목록</h2>
-        <div className="space-y-2">
-          {users.map((u) => (
-            <div key={u.id} className="card p-4 flex justify-between items-center">
-              <div>
-                <div className="font-medium">{u.nickname || '닉네임 없음'}</div>
-                <div className="text-xs text-[var(--foreground)]/50">{u.id.slice(0, 8)}...</div>
-              </div>
-              <button
-                onClick={() => toggleAdmin(u.id, u.is_admin)}
-                className={`text-sm px-3 py-1 rounded ${u.is_admin ? 'bg-[var(--accent)] text-white' : 'border'}`}
-              >
-                {u.is_admin ? '관리자' : '일반'}
-              </button>
+      <section className="card p-5 space-y-4">
+        <h2 className="font-semibold">등급 승인</h2>
+        <p className="text-sm">대기 중인 회원부터 위에 있습니다. 등급을 고르고 승인을 누르면 그 등급의 자료가 열립니다.</p>
+        {people.map((person) => (
+          <article key={person.id} className="border-b border-[#f0e6da] pb-4">
+            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && <span className="text-xs text-[#8a5a32]">승인 대기</span>}</p>
+            <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
+            {person.intro && <p className="text-sm mt-2 leading-7">{person.intro}</p>}
+            <div className="mt-2 flex flex-wrap gap-2 items-center">
+              <select value={person.member_level || 'student'} onChange={(event) => savePerson(person, { member_level: event.target.value })} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
+                {levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
+              </select>
+              <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>
+              <button type="button" onClick={() => savePerson(person, { approved: false })} className="text-sm">승인 취소</button>
+              <span className="text-xs">{levelName(person.member_level)}</span>
             </div>
-          ))}
-        </div>
+          </article>
+        ))}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold mb-3">자료 이용</h2>
+        <p className="text-sm mb-3">조회가 많은 글입니다. 계산기와 뉴스처럼 글을 남기지 않는 화면은 아래 접속 기록의 주소로 봅니다.</p>
+        {posts.map((post) => (
+          <p key={post.id} className="text-sm py-2 border-b border-[#f0e6da]">
+            <a href={'/posts/' + post.id}>{post.title}</a>
+            <span className="block text-xs text-[#6d5848]">{nameOf(post.user_id)} · 조회 {post.view_count || 0} · 추천 {post.like_count || 0}</span>
+          </p>
+        ))}
+        {posts.length === 0 && <p className="text-sm">글이 없습니다.</p>}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold mb-3">들어온 기록</h2>
+        {visits.map((visit) => (
+          <p key={visit.id} className="text-sm py-2 border-b border-[#f0e6da]">
+            {new Date(visit.visited_at).toLocaleString('ko-KR')} · {visit.country_header || '-'} {visit.city || ''} · {visit.ip || '-'}
+            <span className="block text-xs text-[#6d5848]">{visit.path || '/'} · {visit.timezone || '-'} · {visit.referrer || '주소 직접 입력'}</span>
+          </p>
+        ))}
+        {visits.length === 0 && <p className="text-sm">아직 없습니다.</p>}
       </section>
     </div>
   )
