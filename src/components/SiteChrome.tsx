@@ -11,6 +11,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
   const [loggedIn, setLoggedIn] = useState(false)
   const [canCalc, setCanCalc] = useState(false)
   const [canStudy, setCanStudy] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -19,6 +20,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
         setLoggedIn(false)
         setCanCalc(false)
         setCanStudy(false)
+        setIsAdmin(false)
         return
       }
       setLoggedIn(true)
@@ -26,6 +28,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
       const rank = rankOf[profile?.member_level || ''] || 0
       setCanCalc(!!profile?.is_admin || (!!profile?.approved && rank >= 2))
       setCanStudy(!!profile?.is_admin || !!profile?.approved)
+      setIsAdmin(!!profile?.is_admin)
     }
     supabase.auth.getUser().then(({ data }) => load(data.user?.id))
     const { data } = supabase.auth.onAuthStateChange((_event, session) => load(session?.user?.id))
@@ -52,6 +55,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
             {canCalc && <a href="/calc" className="hover:text-[var(--accent)]">{lang === 'ko' ? '계산기' : 'Calc'}</a>}
             {loggedIn && <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>}
             {loggedIn && <a href="/profile" className="hover:text-[var(--accent)]">{t.profile}</a>}
+            {isAdmin && <a href="/admin" className="hover:text-[var(--accent)]">{lang === 'ko' ? '관리자' : 'Admin'}</a>}
             {loggedIn ? (
               <button type="button" onClick={logout} className="hover:text-[var(--accent)]">{lang === 'ko' ? '로그아웃' : 'Log out'}</button>
             ) : (
