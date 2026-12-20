@@ -19,6 +19,7 @@ function withSite(value: string) {
 
 export default function SignupPage() {
   const [name, setName] = useState('')
+  const [nick, setNick] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,6 +48,7 @@ export default function SignupPage() {
     const supabase = createClient()
     const profile = {
       full_name: name.trim(),
+      nickname: nick.trim(),
       phone: phone.trim(),
       company_name: companyName.trim(),
       company_website: withSite(companyWebsite),
@@ -72,7 +74,8 @@ export default function SignupPage() {
     if (data.session) {
       await supabase.from('profiles').upsert({
         id: data.user.id,
-        nickname: profile.full_name,
+        nickname: profile.nickname,
+        full_name: profile.full_name,
         phone: profile.phone,
         company_name: profile.company_name,
         company_website: profile.company_website || null,
@@ -80,13 +83,14 @@ export default function SignupPage() {
         department: profile.department || null,
         intro: profile.intro || null,
         member_level: level,
+        login_email: email.trim(),
         approved: false,
         agreed_terms: true,
         agreed_at: new Date().toISOString(),
       })
     }
 
-    setMessage('신청이 접수되었습니다. 등급 자료가 있으면 asiafield@msn.com 으로 보내 주세요. 제목에 가입 이메일을 적어 주시면 됩니다. 사이트에는 글자 정보만 남고, 첨부파일은 저장하지 않습니다.')
+    setMessage('신청 메일을 보냈습니다. 메일함의 확인 링크를 눌러야 이메일이 본인 것으로 확인되고, 그 다음에야 관리자에게 가입 신청이 보입니다. 이름, 닉네임, 전화번호, 회사 이름은 아이디를 찾을 때 그대로 필요합니다.')
     setLoading(false)
   }
 
@@ -95,11 +99,13 @@ export default function SignupPage() {
   return (
     <div className="max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-2 text-center">회원가입</h1>
-      <p className="text-sm text-center mb-6 text-[var(--foreground)]/70">승인 전에는 게시판을 볼 수 없습니다.</p>
+      <p className="text-sm text-center mb-3 text-[var(--foreground)]/70">이메일 확인 전에는 관리자에게 가입 신청이 전달되지 않습니다.</p>
+      <p className="text-sm text-center mb-6">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 가입한 내용과 같아야 합니다. 닉네임은 등급 이름이 아닙니다.</p>
       <form onSubmit={handleSignup} className="card p-6 space-y-6">
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-[var(--accent)]">기본 정보</legend>
           <div><label className="block text-sm mb-1">이름</label><input value={name} onChange={(e) => setName(e.target.value)} className={field} required /></div>
+          <div><label className="block text-sm mb-1">닉네임</label><input value={nick} onChange={(e) => setNick(e.target.value)} className={field} required /></div>
           <div><label className="block text-sm mb-1">전화번호</label><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} required placeholder="010-0000-0000" /></div>
           <div><label className="block text-sm mb-1">이메일</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} required /></div>
           <div><label className="block text-sm mb-1">비밀번호</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} required minLength={6} /></div>
@@ -134,7 +140,7 @@ export default function SignupPage() {
         </fieldset>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" required />
-          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었고, 활동하지 않으면 이용이 제한될 수 있다는 점과 개인정보 보관에 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
+          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었습니다. 가입 메일의 확인 링크를 눌러야 신청이 관리자에게 보이며, 이름·닉네임·전화번호·회사 이름은 아이디를 찾을 때 필요하므로 정확히 보관되는 데 동의합니다. 활동하지 않으면 이용이 제한될 수 있고, 개인정보 보관에도 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
         </label>
         {message && <p className={`text-sm ${isError ? 'text-red-600' : 'text-green-700'}`}>{message}</p>}
         <button type="submit" disabled={loading || !agree} className="w-full rounded-xl py-3 font-semibold" style={{ color: '#ffffff', background: agree ? 'linear-gradient(135deg, #1f7ed6, #14b3c7)' : '#9ca3af' }}>
