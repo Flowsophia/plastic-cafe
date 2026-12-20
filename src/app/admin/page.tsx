@@ -6,7 +6,9 @@ import { createClient } from '@/lib/supabase/client'
 type Profile = { id: string; nickname?: string | null; full_name?: string | null; phone?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; intro?: string | null; member_level?: string | null; approved?: boolean | null; is_admin?: boolean | null; created_at?: string | null; login_email?: string | null; contact_email?: string | null; email_confirmed_at?: string | null }
 type Post = { id: string; title: string; created_at: string; view_count: number | null; like_count: number | null; user_id: string }
 type Visit = { id: string; visited_at: string; ip: string | null; country_header: string | null; city: string | null; path: string | null; timezone: string | null; referrer: string | null }
-type Task = { id: string; body: string; done: boolean; created_at: string }
+type Task = { id: string; body: string; done: boolean; created_at: string; due_on?: string | null; start_on?: string | null; end_on?: string | null; importance?: string | null; company?: string | null; material?: string | null; remind_at?: string | null; reminded?: boolean | null }
+type Archive = { id: string; full_name?: string | null; nickname?: string | null; email?: string | null; phone?: string | null; company_name?: string | null; member_level?: string | null; reason?: string | null; posts_text?: string | null; deleted_at: string; retain_until: string }
+type Sign = { id: string; email: string | null; last_sign_in_at: string | null }
 
 const levels = [
   { id: 'student', name: '학생' },
@@ -14,6 +16,7 @@ const levels = [
   { id: 'semi', name: '준전문가' },
   { id: 'expert', name: '전문가' },
 ]
+const importances = ['낮음', '보통', '중요', '긴급']
 const levelName = (id?: string | null) => levels.find((item) => item.id === id)?.name || '미정'
 const reasons = [
   { id: 'quiet', title: '오랜 기간 방문이 없음', text: '오랫동안 카페에 들어오지 않으셔서, 회원 자리를 정중히 정리하게 되었습니다.' },
@@ -22,11 +25,11 @@ const reasons = [
   { id: 'rules', title: '운영 약속을 지키기 어려움', text: '카페의 운영 약속을 함께 지키기 어려운 상황이 확인되어, 회원 자격을 정중히 종료합니다.' },
   { id: 'request', title: '본인 요청', text: '요청하신 대로 회원 가입을 취소했습니다. 이용해 주셔서 감사합니다.' },
 ]
+const emptyTask = { body: '', due_on: '', start_on: '', end_on: '', importance: '보통', company: '', material: '', remind_at: '' }
 
 function letter(name: string, action: string, reason: string) {
   return `${name} 님께\n\nPlastic Cafe를 이용해 주셔서 감사합니다.\n회원 ${action}을 아래와 같이 정중히 안내드립니다.\n\n${reason}\n\n이미 나누어 주신 이야기에는 감사드립니다.\n다시 참여를 원하시면 asiafield@msn.com 으로 연락해 주세요.\n\nPlastic Cafe 운영자 유현\nasiafield@msn.com`
 }
-
 function Pages({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (next: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / size))
   if (pages <= 1) return null
@@ -36,12 +39,17 @@ function Pages({ page, total, size, onChange }: { page: number; total: number; s
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
       {page > 1 && <button type="button" onClick={() => onChange(page - 1)} className="text-sm px-2">이전</button>}
-      {nums.map((number) => (
-        <button key={number} type="button" onClick={() => onChange(number)} className="w-8 h-8 rounded-full text-sm" style={{ background: number === page ? '#8a5a32' : '#fff', color: number === page ? '#fff' : '#3b2a1d', border: '1px solid #eadfD2' }}>{number}</button>
-      ))}
+      {nums.map((number) => <button key={number} type="button" onClick={() => onChange(number)} className="w-8 h-8 rounded-full text-sm" style={{ background: number === page ? '#8a5a32' : '#fff', color: number === page ? '#fff' : '#3b2a1d', border: '1px solid #eadfD2' }}>{number}</button>)}
       {page < pages && <button type="button" onClick={() => onChange(page + 1)} className="text-sm px-2">다음</button>}
     </div>
   )
+}
+function localInput(value?: string | null) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 export default function AdminPage() {
@@ -57,9 +65,13 @@ export default function AdminPage() {
   const [visitPage, setVisitPage] = useState(1)
   const [size, setSize] = useState(10)
   const [tasks, setTasks] = useState<Task[]>([])
-  const [note, setNote] = useState('')
+  const [form, setForm] = useState(emptyTask)
+  const [editing, setEditing] = useState('')
   const [message, setMessage] = useState('')
   const [reasonOf, setReasonOf] = useState<Record<string, string>>({})
+  const [signs, setSigns] = useState<Record<string, string | null>>({})
+  const [archives, setArchives] = useState<Archive[]>([])
+  const field = 'w-full px-3 py-2 border border-[#eadfD2] rounded-xl bg-white text-sm'
 
   const loadPeople = async () => {
     const supabase = createClient()
@@ -69,17 +81,22 @@ export default function AdminPage() {
     const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', auth.user.id).single()
     if (!me?.is_admin) return setReady(true)
     setAllowed(true)
-    const [users, jobs] = await Promise.all([
+    const [users, jobs, old, seen] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-      supabase.from('admin_tasks').select('*').order('created_at', { ascending: false }),
+      supabase.from('admin_tasks').select('*').order('due_on', { ascending: true }),
+      supabase.from('member_archives').select('*').order('deleted_at', { ascending: false }),
+      supabase.rpc('admin_signins'),
     ])
     setPeople((users.data || []) as Profile[])
     setTasks((jobs.data || []) as Task[])
+    setArchives((old.data || []) as Archive[])
+    const map: Record<string, string | null> = {}
+    ;((seen.data || []) as Sign[]).forEach((row) => { map[row.id] = row.last_sign_in_at })
+    setSigns(map)
     setReady(true)
   }
 
   useEffect(() => { loadPeople() }, [])
-
   useEffect(() => {
     if (!allowed) return
     const supabase = createClient()
@@ -89,7 +106,6 @@ export default function AdminPage() {
       setVisitTotal(count || 0)
     })
   }, [allowed, visitPage, size])
-
   useEffect(() => {
     if (!allowed) return
     const supabase = createClient()
@@ -106,22 +122,39 @@ export default function AdminPage() {
     setMessage(error ? error.message : '저장했습니다.')
     if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, ...patch } : item))
   }
-
-  const addTask = async () => {
-    const body = note.trim()
-    if (!body) return
+  const saveTask = async () => {
+    if (!form.body.trim()) return setMessage('할 일을 적으세요.')
     const supabase = createClient()
-    const { error } = await supabase.from('admin_tasks').insert({ body })
-    setMessage(error ? error.message : '할 일을 넣었습니다.')
-    if (!error) { setNote(''); loadPeople() }
+    const row = {
+      body: form.body.trim(), due_on: form.due_on || null, start_on: form.start_on || null, end_on: form.end_on || null,
+      importance: form.importance, company: form.company || null, material: form.material || null,
+      remind_at: form.remind_at ? new Date(form.remind_at).toISOString() : null, reminded: false,
+    }
+    const { error } = editing
+      ? await supabase.from('admin_tasks').update(row).eq('id', editing)
+      : await supabase.from('admin_tasks').insert(row)
+    setMessage(error ? error.message : editing ? '일정을 고쳤습니다.' : '일정을 넣었습니다.')
+    if (!error) { setForm(emptyTask); setEditing(''); loadPeople() }
   }
-
-  const toggleTask = async (task: Task) => {
+  const editTask = (task: Task) => {
+    setEditing(task.id)
+    setForm({
+      body: task.body || '', due_on: task.due_on || '', start_on: task.start_on || '', end_on: task.end_on || '',
+      importance: task.importance || '보통', company: task.company || '', material: task.material || '', remind_at: localInput(task.remind_at),
+    })
+  }
+  const removeTask = async (id: string) => {
+    if (!confirm('이 일정을 지울까요?')) return
     const supabase = createClient()
-    await supabase.from('admin_tasks').update({ done: !task.done }).eq('id', task.id)
-    setTasks((prev) => prev.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))
+    const { error } = await supabase.from('admin_tasks').delete().eq('id', id)
+    setMessage(error ? error.message : '일정을 지웠습니다.')
+    if (!error) loadPeople()
   }
-
+  const mailTask = (task: Task) => {
+    const body = `일정 알림\n할 일: ${task.body}\n중요도: ${task.importance || '보통'}\n기간: ${task.start_on || '-'} ~ ${task.end_on || '-'}\n마감: ${task.due_on || '-'}\n업체: ${task.company || '-'}\n자료: ${task.material || '-'}`
+    window.location.href = `mailto:asiafield@msn.com?subject=${encodeURIComponent('Plastic Cafe 일정')}&body=${encodeURIComponent(body)}`
+    createClient().from('admin_tasks').update({ reminded: true }).eq('id', task.id).then(() => loadPeople())
+  }
   const notify = async (person: Profile, action: string) => {
     const reason = reasons.find((item) => item.id === (reasonOf[person.id] || 'quiet')) || reasons[0]
     const name = person.full_name || person.nickname || '회원'
@@ -132,25 +165,28 @@ export default function AdminPage() {
     if (email) window.location.href = `mailto:${email}?subject=${encodeURIComponent('Plastic Cafe 회원 안내')}&body=${encodeURIComponent(body)}`
     return email
   }
-
   const cancelApproval = async (person: Profile) => {
     if (person.id === mine) return setMessage('본인 계정은 취소할 수 없습니다.')
     const email = await notify(person, '승인 취소')
     const supabase = createClient()
     const { error } = await supabase.from('profiles').update({ approved: false }).eq('id', person.id)
-    setMessage(error ? error.message : email ? '승인을 취소했습니다. 알림에 남겼고, 메일 창이 열립니다. 보내기를 누르세요.' : '승인을 취소하고 알림에 남겼습니다. 메일 주소가 없어 메일은 열리지 않았습니다.')
+    setMessage(error ? error.message : email ? '승인을 취소했습니다. 메일 창에서 보내기를 누르세요.' : '승인을 취소했습니다. 메일 주소가 없습니다.')
     if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, approved: false } : item))
   }
-
   const removeMember = async (person: Profile) => {
     if (person.id === mine || person.is_admin) return setMessage('관리자 계정은 지우지 않습니다.')
     const reason = reasons.find((item) => item.id === (reasonOf[person.id] || 'quiet')) || reasons[0]
-    if (!confirm(`${person.full_name || person.nickname} 님의 가입을 취소할까요?\n이유: ${reason.title}`)) return
-    const email = await notify(person, '가입 취소')
+    if (!confirm(`${person.full_name || person.nickname} 님의 가입을 취소할까요?\n이유: ${reason.title}\n가입 기록은 1년 보관됩니다.`)) return
     const supabase = createClient()
-    const { error } = await supabase.rpc('remove_member', { target: person.id })
-    setMessage(error ? error.message : email ? '가입을 취소했습니다. 메일 창에서 안내문을 보내세요.' : '가입을 취소했습니다. 메일 주소가 없습니다.')
-    if (!error) setPeople((prev) => prev.filter((item) => item.id !== person.id))
+    const { error } = await supabase.rpc('remove_member', { target: person.id, why: reason.title })
+    setMessage(error ? error.message : '가입을 취소하고 1년 보관 기록에 남겼습니다.')
+    if (!error) { setPeople((prev) => prev.filter((item) => item.id !== person.id)); loadPeople() }
+  }
+  const purgeArchives = async () => {
+    const supabase = createClient()
+    const { error } = await supabase.from('member_archives').delete().lt('retain_until', new Date().toISOString())
+    setMessage(error ? error.message : '1년이 지난 삭제 기록을 지웠습니다.')
+    if (!error) loadPeople()
   }
 
   if (!ready) return <p className="text-center py-10">확인 중...</p>
@@ -158,35 +194,65 @@ export default function AdminPage() {
 
   const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !person.is_admin)
   const nameOf = (id: string) => people.find((person) => person.id === id)?.full_name || people.find((person) => person.id === id)?.nickname || '회원'
+  const dueMail = tasks.filter((task) => task.remind_at && !task.reminded && new Date(task.remind_at) <= new Date())
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">관리자</h1>
-      <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visitTotal}건 · 글 {postTotal}건</p>
+      <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visitTotal}건 · 글 {postTotal}건 · 삭제 보관 {archives.length}건</p>
       {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
       <section className="card p-5 space-y-3">
-        <h2 className="font-semibold">할 일</h2>
+        <h2 className="font-semibold">일정</h2>
+        <p className="text-sm">무엇을, 언제까지, 어느 업체와 자료로 할지 적습니다. 예약 시각이 지난 일정은 아래에서 메일을 보냅니다.</p>
+        {dueMail.map((task) => (
+          <div key={task.id} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm flex justify-between gap-3">
+            <span>예약 시각이 되었습니다. {task.body}</span>
+            <button type="button" onClick={() => mailTask(task)} className="text-[#8a5a32] shrink-0">메일 보내기</button>
+          </div>
+        ))}
+        <input value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} placeholder="무엇을 할지" className={field} />
+        <div className="grid sm:grid-cols-3 gap-2">
+          <label className="text-xs">시작<input type="date" value={form.start_on} onChange={(event) => setForm({ ...form, start_on: event.target.value })} className={field} /></label>
+          <label className="text-xs">끝<input type="date" value={form.end_on} onChange={(event) => setForm({ ...form, end_on: event.target.value })} className={field} /></label>
+          <label className="text-xs">마감<input type="date" value={form.due_on} onChange={(event) => setForm({ ...form, due_on: event.target.value })} className={field} /></label>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-2">
+          <label className="text-xs">중요도
+            <select value={form.importance} onChange={(event) => setForm({ ...form, importance: event.target.value })} className={field}>
+              {importances.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="text-xs">메일 예약<input type="datetime-local" value={form.remind_at} onChange={(event) => setForm({ ...form, remind_at: event.target.value })} className={field} /></label>
+        </div>
+        <input value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} placeholder="관련 업체" className={field} />
+        <input value={form.material} onChange={(event) => setForm({ ...form, material: event.target.value })} placeholder="관련 자료" className={field} />
         <div className="flex gap-2">
-          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="처리할 내용을 적으세요" className="flex-1 px-3 py-2 border border-[#eadfD2] rounded-xl bg-white" />
-          <button type="button" onClick={addTask} className="btn-primary" style={{ color: '#fff' }}>추가</button>
+          <button type="button" onClick={saveTask} className="btn-primary" style={{ color: '#fff' }}>{editing ? '변경 저장' : '일정 추가'}</button>
+          {editing && <button type="button" onClick={() => { setEditing(''); setForm(emptyTask) }} className="text-sm">취소</button>}
         </div>
         {tasks.map((task) => (
-          <label key={task.id} className="flex gap-2 text-sm">
-            <input type="checkbox" checked={task.done} onChange={() => toggleTask(task)} />
-            <span className={task.done ? 'line-through opacity-60' : ''}>{task.body}</span>
-          </label>
+          <article key={task.id} className="border-t border-[#f0e6da] pt-3 text-sm">
+            <p className="font-medium">{task.importance || '보통'} · {task.body}</p>
+            <p className="text-xs text-[#6d5848]">기간 {task.start_on || '-'} ~ {task.end_on || '-'} · 마감 {task.due_on || '-'} · {task.company || '업체 없음'} · {task.material || '자료 없음'}</p>
+            {task.remind_at && <p className="text-xs">메일 예약 {new Date(task.remind_at).toLocaleString('ko-KR')} {task.reminded ? '· 보냄' : ''}</p>}
+            <div className="flex gap-3 mt-1">
+              <button type="button" onClick={() => editTask(task)} className="text-sm">변경</button>
+              <button type="button" onClick={() => removeTask(task.id)} className="text-sm text-red-600">삭제</button>
+            </div>
+          </article>
         ))}
-        {tasks.length === 0 && <p className="text-sm">적힌 할 일이 없습니다.</p>}
+        {tasks.length === 0 && <p className="text-sm">일정이 없습니다.</p>}
       </section>
 
       <section className="card p-5 space-y-4">
         <h2 className="font-semibold">등급 승인</h2>
-        <p className="text-sm">이메일 확인이 끝난 회원만 가입 신청으로 봅니다. 확인 시각과 이메일이 함께 표시됩니다.</p>
+        <p className="text-sm">이메일 확인이 끝난 회원만 가입 신청으로 봅니다. 최근 접속은 로그인 시각입니다.</p>
         {people.map((person) => (
           <article key={person.id} className="border-b border-[#f0e6da] pb-4">
             <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.is_admin && <span className="text-xs">관리자</span>}</p>
             <p className="text-xs mt-1">{person.email_confirmed_at ? `이메일 확인됨 · ${new Date(person.email_confirmed_at).toLocaleString('ko-KR')} · ${person.login_email || person.contact_email || ''}` : '이메일 확인 전 · 확인 전에는 가입 신청으로 보지 않습니다.'}</p>
+            <p className="text-xs text-[#6d5848]">최근 접속 {signs[person.id] ? new Date(signs[person.id] as string).toLocaleString('ko-KR') : '아직 없음'}</p>
             <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
             {person.intro && <p className="text-sm mt-2 leading-7">{person.intro}</p>}
             <div className="mt-2 flex flex-wrap gap-2 items-center">
@@ -213,17 +279,11 @@ export default function AdminPage() {
         <div className="flex items-center justify-between gap-3 mb-2">
           <h2 className="font-semibold">회원 관리 · 한 일</h2>
           <select value={size} onChange={(event) => { setSize(Number(event.target.value)); setVisitPage(1); setPostPage(1) }} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
-            <option value={10}>10개</option>
-            <option value={20}>20개</option>
-            <option value={100}>100개</option>
+            <option value={10}>10개</option><option value={20}>20개</option><option value={100}>100개</option>
           </select>
         </div>
-        <p className="text-sm mb-3">회원이 올린 글입니다. 지우지 않고, 고른 개수만 보여 줍니다.</p>
         {posts.map((post) => (
-          <p key={post.id} className="text-sm py-2 border-b border-[#f0e6da]">
-            <a href={'/posts/' + post.id}>{post.title}</a>
-            <span className="block text-xs text-[#6d5848]">{nameOf(post.user_id)} · {new Date(post.created_at).toLocaleString('ko-KR')} · 조회 {post.view_count || 0} · 추천 {post.like_count || 0}</span>
-          </p>
+          <p key={post.id} className="text-sm py-2 border-b border-[#f0e6da]"><a href={'/posts/' + post.id}>{post.title}</a><span className="block text-xs text-[#6d5848]">{nameOf(post.user_id)} · {new Date(post.created_at).toLocaleString('ko-KR')} · 조회 {post.view_count || 0}</span></p>
         ))}
         {posts.length === 0 && <p className="text-sm">글이 없습니다.</p>}
         <Pages page={postPage} total={postTotal} size={size} onChange={setPostPage} />
@@ -231,15 +291,29 @@ export default function AdminPage() {
 
       <section className="card p-5">
         <h2 className="font-semibold mb-1">들어온 기록</h2>
-        <p className="text-sm mb-3">이 기록은 지우지 않습니다. 전체 {visitTotal}건 중 이 장에 {visits.length}건입니다. US San Jose와 vercel.app은 서버가 사이트를 확인한 기록입니다.</p>
+        <p className="text-sm mb-3">이 기록은 지우지 않습니다. 전체 {visitTotal}건입니다.</p>
         {visits.map((visit) => (
-          <p key={visit.id} className="text-sm py-2 border-b border-[#f0e6da]">
-            {new Date(visit.visited_at).toLocaleString('ko-KR')} · {visit.country_header || '-'} {visit.city || ''} · {visit.ip || '-'}
-            <span className="block text-xs text-[#6d5848]">{visit.path || '/'} · {visit.timezone || '-'} · {visit.referrer || '주소 직접 입력'}</span>
-          </p>
+          <p key={visit.id} className="text-sm py-2 border-b border-[#f0e6da]">{new Date(visit.visited_at).toLocaleString('ko-KR')} · {visit.country_header || '-'} {visit.city || ''} · {visit.ip || '-'}<span className="block text-xs text-[#6d5848]">{visit.path || '/'} · {visit.referrer || '주소 직접 입력'}</span></p>
         ))}
-        {visits.length === 0 && <p className="text-sm">아직 없습니다.</p>}
         <Pages page={visitPage} total={visitTotal} size={size} onChange={setVisitPage} />
+      </section>
+
+      <section className="card p-5 space-y-3">
+        <h2 className="font-semibold">삭제한 회원 보관</h2>
+        <p className="text-sm">삭제한 아이디, 가입 정보, 글 제목과 일부 내용은 삭제일부터 1년 보관합니다. 그 뒤에는 지웁니다. 모든 개인정보를 법으로 1년씩 보관해야 하는 것은 아니며, 분쟁 대응에 필요한 기록만 남깁니다.</p>
+        {archives.map((row) => {
+          const expired = new Date(row.retain_until) <= new Date()
+          return (
+            <article key={row.id} className="text-sm border-t border-[#f0e6da] pt-3">
+              <p className="font-medium">{row.full_name || row.nickname || '이름 없음'} · {row.email || '이메일 없음'}</p>
+              <p className="text-xs text-[#6d5848]">{row.company_name || '-'} · {levelName(row.member_level)} · {row.phone || '-'} · {row.reason || '-'}</p>
+              <p className="text-xs">삭제 {new Date(row.deleted_at).toLocaleDateString('ko-KR')} · 보관 기한 {new Date(row.retain_until).toLocaleDateString('ko-KR')} {expired ? '· 기한 지남' : '· 보관 중'}</p>
+              {row.posts_text && <p className="whitespace-pre-wrap text-xs mt-1">{row.posts_text}</p>}
+            </article>
+          )
+        })}
+        {archives.length === 0 && <p className="text-sm">삭제한 회원이 없습니다.</p>}
+        <button type="button" onClick={purgeArchives} className="text-sm">1년이 지난 보관만 삭제</button>
       </section>
     </div>
   )
