@@ -3,23 +3,21 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Digest = { id: string; title: string; summary: string; published_on: string; source_name: string | null; audience: string | null }
-type PostHit = { id: string; title: string }
-type WorldHit = { title: string; url: string; source: string }
+type Digest = { id: string; title: string; title_ko?: string | null; summary: string; published_on: string; source_name: string | null; source_url?: string | null; audience: string | null; country?: string | null; topic?: string | null }
 type Draft = { title: string; sourceName: string; sourceUrl: string; summary: string }
-
 const empty: Draft = { title: '', sourceName: '', sourceUrl: '', summary: '' }
+const help = ['미국', '독일', '일본', '한국', '중국', '사우디아라비아', '벨기에', '프랑스', '이탈리아', '대만']
+const receive = ['베트남', '인도', '인도네시아', '태국', '멕시코', '튀르키예', '폴란드', '브라질', '이집트', '방글라데시']
+const topicNames = ['원료', '시장', '필름', '연포장', '전자소재', '메디칼', '광학소재', '에너지', '자동차', '건축', '전기요금', '투자']
 
 export default function NewsPage() {
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [isExpert, setIsExpert] = useState(false)
   const [rows, setRows] = useState<Digest[]>([])
-  const [posts, setPosts] = useState<PostHit[]>([])
-  const [world, setWorld] = useState<WorldHit[]>([])
-  const [note, setNote] = useState('')
-  const [q, setQ] = useState('')
-  const [show, setShow] = useState(20)
+  const [group, setGroup] = useState<'help' | 'receive'>('help')
+  const [country, setCountry] = useState('전체')
+  const [topic, setTopic] = useState('전체')
   const [adminDraft, setAdminDraft] = useState<Draft>(empty)
   const [expertDraft, setExpertDraft] = useState<Draft>(empty)
   const [adminMessage, setAdminMessage] = useState('')
@@ -28,41 +26,19 @@ export default function NewsPage() {
   const load = async () => {
     const supabase = createClient()
     const { data: auth } = await supabase.auth.getUser()
-    const user = auth.user
-    if (!user) return
-    const { data: profile } = await supabase.from('profiles').select('approved, is_admin, member_level').eq('id', user.id).single()
+    if (!auth.user) return
+    const { data: profile } = await supabase.from('profiles').select('approved, is_admin, member_level').eq('id', auth.user.id).single()
     const admin = !!profile?.is_admin
     const expert = !!profile?.approved && profile?.member_level === 'expert'
     setIsAdmin(admin)
     setIsExpert(expert)
     if (!admin && !expert) return
     if (admin) await fetch('/api/news-daily')
-    const { data: news } = await supabase.from('news_digests').select('id, title, summary, published_on, source_name, audience').order('published_on', { ascending: false })
+    const { data: news } = await supabase.from('news_digests').select('id, title, title_ko, summary, published_on, source_name, source_url, audience, country, topic').order('published_on', { ascending: false })
     setRows(news || [])
   }
 
-  useEffect(() => {
-    load().finally(() => setReady(true))
-  }, [])
-
-  const search = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const word = q.trim()
-    setPosts([])
-    setWorld([])
-    setNote('')
-    if (word.length < 2) return
-    const supabase = createClient()
-    const safe = word.replace(/[%_,.()]/g, ' ')
-    const { data } = await supabase.from('posts').select('id, title').or(`title.ilike.%${safe}%,content.ilike.%${safe}%`).limit(8)
-    setPosts(data || [])
-    if (!isAdmin) return
-    setNote('찾는 중입니다.')
-    const res = await fetch('/api/news-search?q=' + encodeURIComponent(word))
-    const json = await res.json()
-    setWorld(json.items || [])
-    setNote(json.note || '')
-  }
+  useEffect(() => { load().finally(() => setReady(true)) }, [])
 
   const save = async (audience: 'admin' | 'expert', draft: Draft) => {
     const supabase = createClient()
@@ -82,49 +58,23 @@ export default function NewsPage() {
     return ''
   }
 
-  const addAdmin = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const error = await save('admin', adminDraft)
-    setAdminMessage(error || '관리자 뉴스로 올렸습니다.')
-    if (!error) setAdminDraft(empty)
+  const remove = async (id: string) => {
+    const supabase = createClient()
+    await supabase.from('news_digests').delete().eq('id', id)
+    setRows((prev) => prev.filter((row) => row.id !== id))
   }
 
-  const addExpert = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const error = await save('expert', expertDraft)
-    setExpertMessage(error || '전문가 뉴스로 올렸습니다.')
-    if (!error) setExpertDraft(empty)
-  }
-
-  const visible = rows.filter((row) => {
-    const word = q.trim().toLowerCase()
-    if (!word) return true
-    return [row.title, row.summary, row.source_name].join(' ').toLowerCase().includes(word)
-  })
-  const adminNews = visible.filter((row) => row.audience !== 'expert')
-  const expertNews = visible.filter((row) => row.audience === 'expert')
-  const web = encodeURIComponent(q || 'plastic')
+  const names = group === 'help' ? help : receive
+  const adminNews = rows.filter((row) => row.audience !== 'expert' && (country === '전체' || row.country === country) && (topic === '전체' || row.topic === topic) && (country !== '전체' || !row.country || names.includes(row.country)))
+  const expertNews = rows.filter((row) => row.audience === 'expert')
   const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white'
-
-  const list = (items: Digest[]) => (
-    <>
-      {items.slice(0, show).map((row) => (
-        <a key={row.id} href={'/news/' + row.id} className="flex justify-between gap-4 py-2 border-b border-[var(--border)] text-sm">
-          <span>{row.title}</span>
-          <span className="shrink-0 text-[var(--foreground)]/60">{row.published_on}</span>
-        </a>
-      ))}
-      {items.length > show && <button type="button" className="text-sm mt-3 text-[var(--accent)]" onClick={() => setShow((n) => n + 20)}>더 보기</button>}
-      {items.length === 0 && <p className="text-sm">아직 없습니다.</p>}
-    </>
-  )
 
   const fields = (draft: Draft, setDraft: (next: Draft) => void) => (
     <>
       <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="제목" className={field} required />
       <input value={draft.sourceName} onChange={(e) => setDraft({ ...draft, sourceName: e.target.value })} placeholder="출처 이름" className={field} />
       <input value={draft.sourceUrl} onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })} placeholder="https:// 원문 주소" className={field} />
-      <textarea value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} placeholder="직접 정리한 짧은 사실. 원문 번역은 올리지 마세요." rows={4} className={field} required />
+      <textarea value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} placeholder="직접 적은 검토 메모. 기사 본문 번역은 붙이지 마세요." rows={4} className={field} required />
     </>
   )
 
@@ -134,22 +84,35 @@ export default function NewsPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">플라스틱 뉴스</h1>
-      <form onSubmit={search} className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="예: 생분해성" className="flex-1 px-3 py-2 border border-[var(--border)] rounded-lg bg-white" />
-        <button className="btn-primary" style={{ color: '#fff' }}>검색</button>
-      </form>
-      <div className="flex flex-wrap gap-4 text-sm">
-        <a href={'https://www.google.com/search?q=' + web + '+news&tbm=nws'} target="_blank" rel="noreferrer">Google 뉴스</a>
-        <a href={'https://search.naver.com/search.naver?where=news&query=' + encodeURIComponent(q || '플라스틱')} target="_blank" rel="noreferrer">Naver 뉴스</a>
-        <a href={'https://news.search.yahoo.com/search?p=' + web} target="_blank" rel="noreferrer">Yahoo 뉴스</a>
-      </div>
-
       {isAdmin && (
-        <section className="card p-4 space-y-4">
-          <h2 className="font-semibold">관리자만 보는 뉴스</h2>
-          {list(adminNews)}
-          <form onSubmit={addAdmin} className="space-y-3 border-t border-[var(--border)] pt-4">
-            <h3 className="font-semibold">관리자 뉴스 올리기</h3>
+        <section className="card p-4 space-y-3">
+          <h2 className="font-semibold">관리자 개인 검토</h2>
+          <p className="text-sm">이 칸은 관리자만 봅니다. 회원에게 공개되지 않습니다. 개인 검토용이라는 표시만으로 저작권 책임이 없어지지는 않아서, 기사 본문과 3,000자 번역은 저장하지 않습니다. 나라, 주제, 한글 제목, 원문 제목, 링크만 남고 직접 삭제하기 전까지 쌓입니다.</p>
+          <p className="text-sm">도움을 주는 나라는 원료·설비·기술·자본을 주로 공급하는 나라입니다. 도움을 받는 나라는 공장·원료·투자를 주로 받아들이는 나라입니다. 공식 순위가 아닙니다.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => { setGroup('help'); setCountry('전체') }} className="btn-primary" style={{ color: '#fff' }}>도움을 주는 10개국</button>
+            <button type="button" onClick={() => { setGroup('receive'); setCountry('전체') }} className="btn-primary" style={{ color: '#fff' }}>도움을 받는 10개국</button>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <button type="button" onClick={() => setCountry('전체')}>전체</button>
+            {names.map((name) => <button type="button" key={name} onClick={() => setCountry(name)} className={country === name ? 'font-bold text-[var(--accent)]' : ''}>{name}</button>)}
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <button type="button" onClick={() => setTopic('전체')}>모든 주제</button>
+            {topicNames.map((name) => <button type="button" key={name} onClick={() => setTopic(name)} className={topic === name ? 'font-bold text-[var(--accent)]' : ''}>{name}</button>)}
+          </div>
+          {adminNews.map((row) => (
+            <article key={row.id} className="border-t border-[var(--border)] py-3 text-sm">
+              <p className="text-xs text-[var(--foreground)]/60">{row.published_on} · {row.country || '나라 미정'} · {row.topic || '주제 미정'} · {row.source_name}</p>
+              <a href={'/news/' + row.id} className="font-semibold">{row.title_ko || row.title}</a>
+              <p className="text-xs">{row.title}</p>
+              {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-[var(--accent)]">원문 링크</a>}
+              <button type="button" onClick={() => remove(row.id)} className="block text-xs text-red-600 mt-1">삭제</button>
+            </article>
+          ))}
+          {adminNews.length === 0 && <p className="text-sm">이 조건의 저장된 제목이 아직 없습니다. 아침 수집 뒤 쌓입니다.</p>}
+          <form onSubmit={async (event) => { event.preventDefault(); const error = await save('admin', adminDraft); setAdminMessage(error || '관리자 메모를 올렸습니다.'); if (!error) setAdminDraft(empty) }} className="space-y-3 border-t border-[var(--border)] pt-4">
+            <h3 className="font-semibold">관리자 메모 직접 올리기</h3>
             {fields(adminDraft, setAdminDraft)}
             {adminMessage && <p className="text-sm">{adminMessage}</p>}
             <button className="btn-primary" style={{ color: '#fff' }}>관리자 뉴스 올리기</button>
@@ -159,34 +122,20 @@ export default function NewsPage() {
 
       <section className="card p-4 space-y-4">
         <h2 className="font-semibold">전문가가 올린 뉴스</h2>
-        {list(expertNews)}
-        <form onSubmit={addExpert} className="space-y-3 border-t border-[var(--border)] pt-4">
+        {expertNews.map((row) => (
+          <a key={row.id} href={'/news/' + row.id} className="flex justify-between gap-4 py-2 border-b border-[var(--border)] text-sm">
+            <span>{row.title}</span><span>{row.published_on}</span>
+          </a>
+        ))}
+        {expertNews.length === 0 && <p className="text-sm">아직 없습니다.</p>}
+        <form onSubmit={async (event) => { event.preventDefault(); const error = await save('expert', expertDraft); setExpertMessage(error || '전문가 뉴스로 올렸습니다.'); if (!error) setExpertDraft(empty) }} className="space-y-3 border-t border-[var(--border)] pt-4">
           <h3 className="font-semibold">전문가 뉴스 올리기</h3>
-          <p className="text-xs text-[var(--foreground)]/60">이 칸은 전문가 뉴스입니다. 관리자 뉴스와 따로 저장됩니다.</p>
           {fields(expertDraft, setExpertDraft)}
           {expertMessage && <p className="text-sm">{expertMessage}</p>}
           <button className="btn-primary" style={{ color: '#fff' }}>전문가 뉴스 올리기</button>
         </form>
       </section>
-
-      {posts.length > 0 && (
-        <section className="card p-4">
-          <h2 className="font-semibold mb-2">이 사이트 게시글</h2>
-          {posts.map((post) => <a key={post.id} href={'/posts/' + post.id} className="block py-2 text-sm">{post.title}</a>)}
-        </section>
-      )}
-      {isAdmin && (world.length > 0 || note) && (
-        <section className="card p-4">
-          <h2 className="font-semibold mb-2">세계에서 겹친 뉴스</h2>
-          {note && <p className="text-sm mb-2">{note}</p>}
-          {world.map((item) => (
-            <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="block py-2 text-sm border-b border-[var(--border)]">
-              {item.title}<span className="block text-xs text-[var(--foreground)]/60">{item.source}</span>
-            </a>
-          ))}
-        </section>
-      )}
-      <p className="text-xs text-[var(--foreground)]/60">본 뉴스 큐레이션은 정보 공유 목적의 단순 사실 요약 및 링크 제공 서비스입니다. 게시물의 수정·삭제나 링크 제외를 원하시는 권리자께서는 asiafield@msn.com 으로 연락해 주시면 확인 후 신속히 조치하겠습니다. 기사 사진과 원문 본문은 가져오지 않습니다.</p>
+      <p className="text-xs text-[var(--foreground)]/60">게시물의 수정·삭제나 링크 제외를 원하시면 asiafield@msn.com 으로 연락해 주세요. 기사 사진과 원문 본문은 가져오지 않습니다.</p>
     </div>
   )
 }
