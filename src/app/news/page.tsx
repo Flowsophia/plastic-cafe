@@ -138,7 +138,7 @@ export default function NewsPage() {
                       <div className="space-y-2">
                         {items.map((row, rowIndex) => (
                           <div key={row.id}>
-                            <span className="font-medium">{(page - 1) * pageSize + rowIndex + 1}. {row.title_ko || row.title}</span>
+                            <a href={'/news/' + row.id} className="font-medium">{(page - 1) * pageSize + rowIndex + 1}. {row.title_ko || row.title}</a>
                             <span className="block text-xs text-[var(--foreground)]/60">{row.published_on} · {row.source_name || '출처 없음'}</span>
                             {row.summary?.startsWith('세계 동향') && <span className="block text-xs">세계 동향으로 본 방향</span>}
                             {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)]">원문</a>}
@@ -167,7 +167,7 @@ export default function NewsPage() {
       {isAdmin && (
         <section className="card p-4 space-y-4">
           <h2 className="font-semibold">관리자 개인 검토</h2>
-          <p className="text-sm">각 칸은 중요한 3개만 보여 줍니다. 4번째부터는 아래 Plastic 번호를 누르면 볼 수 있습니다.</p>
+          <p className="text-sm">각 칸은 중요한 3개만 보여 줍니다. 제목을 누르면 검토 메모가 열리고, 4번째부터는 아래 Plastic 번호를 누르면 볼 수 있습니다.</p>
           {board('도움을 주는 10개국', help)}
           {board('도움을 받는 10개국', receive)}
           {loose.length > 0 && (
@@ -175,7 +175,7 @@ export default function NewsPage() {
               <h3 className="font-semibold mb-2">나라·분야가 없는 이전 뉴스</h3>
               {loose.slice(0, 20).map((row) => (
                 <p key={row.id} className="text-sm py-1 border-b border-[var(--border)]">
-                  {row.title_ko || row.title}
+                  <a href={'/news/' + row.id}>{row.title_ko || row.title}</a>
                   <button type="button" onClick={() => remove(row.id)} className="ml-2 text-xs text-red-600">삭제</button>
                 </p>
               ))}
