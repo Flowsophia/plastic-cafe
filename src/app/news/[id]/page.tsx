@@ -30,11 +30,19 @@ export default function NewsDetailPage() {
   return (
     <article className="card p-6 max-w-3xl mx-auto">
       <a href="/news" className="text-sm text-[var(--accent)]">목록</a>
-      <p className="text-sm text-[var(--accent)] mt-3">{row.published_on} · {row.source_name}</p>
+      <p className="text-sm text-[var(--accent)] mt-3">출처: {row.source_name || '원문 매체'} ({row.published_on})</p>
       <h1 className="text-2xl font-bold mt-1">{row.title}</h1>
-      <p className="mt-4 leading-8">{row.summary}</p>
-      <p className="mt-4 text-sm text-[var(--foreground)]/70">이 글은 원문을 그대로 옮긴 것이 아닙니다. Plastic Cafe가 핵심만 적은 코멘트입니다. 2000자로 원문을 다시 쓰지 않으며, 자세한 내용은 원문에서 확인하세요.</p>
-      {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="inline-block mt-3 text-sm text-[var(--accent)]">원문 보기</a>}
+      {row.source_removed && (
+        <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
+          {row.source_note || '원 게시자가 이 뉴스를 자신의 사이트에서 삭제했습니다. 아래에 남은 기록은 plastic.pe.kr에 계속 보관합니다.'}
+        </p>
+      )}
+      <p className="mt-4 leading-8 whitespace-pre-wrap">{row.summary}</p>
+      <p className="mt-4 text-sm text-[var(--foreground)]/70">본 게시물은 공개된 보도의 제목과 출처를 Plastic Cafe가 정리한 기록이며, 원문 기사의 전문이나 번역본을 포함하지 않습니다. {row.source_removed ? '원문은 게시자가 삭제했습니다.' : '상세 내용은 아래 원문 링크에서 확인하세요.'}</p>
+      {row.source_url && !row.source_removed && (
+        <a href={row.source_url} target="_blank" rel="noreferrer" className="inline-block mt-3 text-sm text-[var(--accent)]">원문 기사 보기</a>
+      )}
+      <p className="mt-6 text-xs text-[var(--foreground)]/60">게시물의 수정·삭제나 링크 제외를 원하시면 asiafield@msn.com 으로 연락해 주세요.</p>
     </article>
   )
 }
