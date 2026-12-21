@@ -24,6 +24,13 @@ export default function LoginPage() {
     setLoading(true)
     setMessage('')
     setBad(false)
+    const blocked = await supabase.rpc('is_blocked', { p_email: email, p_phone: '', p_ip: '' })
+    if (blocked.data === true) {
+      setBad(true)
+      setMessage('이 이메일은 이용이 제한되어 있습니다.')
+      setLoading(false)
+      return
+    }
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
       setBad(true)
@@ -41,6 +48,12 @@ export default function LoginPage() {
       setMessage('비밀번호를 찾을 이메일을 먼저 적으세요.')
       return
     }
+    const blocked = await supabase.rpc('is_blocked', { p_email: email, p_phone: '', p_ip: '' })
+    if (blocked.data === true) {
+      setBad(true)
+      setMessage('이 이메일은 이용이 제한되어 있습니다.')
+      return
+    }
     setBad(false)
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: 'https://www.plastic.pe.kr/login' })
     setMessage(error ? korean(error.message) : '비밀번호 재설정 메일을 보냈습니다. 메일함을 확인하세요.')
@@ -51,6 +64,12 @@ export default function LoginPage() {
     if (!email) {
       setBad(true)
       setMessage('확인 메일을 받을 이메일을 먼저 적으세요.')
+      return
+    }
+    const blocked = await supabase.rpc('is_blocked', { p_email: email, p_phone: '', p_ip: '' })
+    if (blocked.data === true) {
+      setBad(true)
+      setMessage('이 이메일은 이용이 제한되어 있습니다.')
       return
     }
     setBad(false)
