@@ -26,8 +26,8 @@ function Chrome({ children }: { children: React.ReactNode }) {
       setLoggedIn(true)
       const { data: profile } = await supabase.from('profiles').select('member_level, is_admin, approved').eq('id', userId).single()
       const owner = !!profile?.is_admin && profile?.member_level !== 'manager' && profile?.member_level !== 'staff'
-      const manager = profile?.member_level === 'manager'
-      const staff = profile?.member_level === 'staff'
+      const manager = profile?.member_level === 'manager' && !!profile?.approved
+      const staff = profile?.member_level === 'staff' && !!profile?.approved
       const allowed = owner || manager || staff
       const rank = rankOf[profile?.member_level || ''] || 0
       setCanCalc(allowed || (!!profile?.approved && rank >= 2))
