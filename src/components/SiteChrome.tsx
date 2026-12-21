@@ -52,6 +52,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <a href="/" className="text-xl font-bold text-[var(--accent)]">Plastic Cafe</a>
           <nav className="flex items-center gap-4 text-sm flex-wrap">
+            <a href="/inquiry" className="hover:text-[var(--accent)]">{lang === 'ko' ? '문의' : 'Inquiry'}</a>
             {loggedIn && <a href="/profile" className="hover:text-[var(--accent)]">{lang === 'ko' ? '소통' : 'Talk'}</a>}
             {loggedIn && <a href="/posts" className="hover:text-[var(--accent)]">{t.board}</a>}
             {loggedIn && <a href="/posts/new" className="hover:text-[var(--accent)]">{t.write}</a>}
