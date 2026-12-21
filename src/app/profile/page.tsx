@@ -366,11 +366,18 @@ export default function ProfilePage() {
         <h2 className="font-semibold">공지</h2>
         {isAdmin && (
           <div className="space-y-3 border-b border-[#f0e6da] pb-4">
-            <p className="text-sm">받을 사람을 고르세요. 전체, 매니저, 스태프, 전문가, 준전문가, 업종 종사자, 학생에게 각자 따로 전달됩니다.</p>
-            <div className="flex flex-wrap gap-2">
-              {audiences.map((item) => (
-                <button type="button" key={item.id} onClick={() => setAudience(item.id)} className="rounded-full px-3 py-1.5 text-sm border" style={audience === item.id ? { background: '#8a5a32', color: '#fff', borderColor: '#8a5a32' } : { background: '#fff', borderColor: '#eadfD2' }}>{item.name}</button>
-              ))}
+            <p className="text-sm">받을 등급을 누르세요. 매니저와 스태프도 여기에 있습니다.</p>
+            <div className="space-y-2">
+              {audiences.map((item) => {
+                const names = people.filter((person) => item.id === 'all' || person.member_level === item.id).map((person) => person.full_name || person.nickname || '회원')
+                const on = audience === item.id
+                return (
+                  <button type="button" key={item.id} onClick={() => setAudience(item.id)} className="w-full text-left rounded-xl px-3 py-2 border" style={on ? { background: '#1f7ed6', color: '#fff', borderColor: '#1f7ed6' } : { background: '#fff', color: '#1d3d66', borderColor: '#a0c6e6' }}>
+                    <span className="block font-medium">{item.name}</span>
+                    <span className="block text-xs" style={{ color: on ? '#fff' : '#5d7894' }}>{names.length ? names.join(', ') : '이 등급 회원이 없습니다.'}</span>
+                  </button>
+                )
+              })}
             </div>
             <input value={noticeTitle} onChange={(event) => setNoticeTitle(event.target.value)} placeholder="제목" className={field} />
             <textarea value={noticeBody} onChange={(event) => setNoticeBody(event.target.value)} rows={4} placeholder="공지 내용" className={field} />
