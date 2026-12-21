@@ -12,6 +12,7 @@ type Sign = { id: string; email: string | null; last_sign_in_at: string | null }
 
 const levels = [
   { id: 'manager', name: '매니저' },
+  { id: 'staff', name: '스태프' },
   { id: 'expert', name: '전문가' },
   { id: 'semi', name: '준전문가' },
   { id: 'industry', name: '업종 종사자' },
@@ -27,8 +28,8 @@ const reasons = [
   { id: 'request', title: '본인 요청', text: '요청하신 대로 회원 가입을 취소했습니다. 이용해 주셔서 감사합니다.' },
 ]
 const emptyTask = { body: '', due_on: '', start_on: '', end_on: '', importance: '보통', company: '', material: '', remind_at: '' }
-const isOwner = (person: { is_admin?: boolean | null; member_level?: string | null }) => !!person.is_admin && person.member_level !== 'manager'
-const isStaff = (person: { is_admin?: boolean | null; member_level?: string | null }) => !!person.is_admin || person.member_level === 'manager'
+const isOwner = (person: { is_admin?: boolean | null; member_level?: string | null }) => !!person.is_admin && person.member_level !== 'manager' && person.member_level !== 'staff'
+const isTeam = (person: { is_admin?: boolean | null; member_level?: string | null }) => !!person.is_admin || person.member_level === 'manager' || person.member_level === 'staff'
 const todaySeoul = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
 const taskState = (task: Task) => (task.reminded || (task.due_on && task.due_on < todaySeoul()) ? '한 일' : '할 일')
 
@@ -56,11 +57,20 @@ function localInput(value?: string | null) {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
+function TaskList({ rows }: { rows: Task[] }) {
+  if (rows.length === 0) return <p className="text-sm text-[#6d5848]">등록한 일정이 없습니다.</p>
+  return rows.map((task) => (
+    <p key={task.id} className="text-sm py-2">
+      <span className="text-[#8a5a32]">{taskState(task)}</span> · {task.importance || '보통'} · {task.body}
+      <span className="block text-xs text-[#6d5848]">기간 {task.start_on || '-'} ~ {task.end_on || '-'} · 마감 {task.due_on || '-'} · {task.company || '업체 없음'} · {task.material || '자료 없음'}</span>
+    </p>
+  ))
+}
 
 export default function AdminPage() {
   const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
-  const [ownerMode, setOwnerMode] = useState(false)
+  const [role, setRole] = useState<'owner' | 'manager' | 'staff'>('staff')
   const [mine, setMine] = useState('')
   const [people, setPeople] = useState<Profile[]>([])
   const [posts, setPosts] = useState<Post[]>([])
@@ -71,7 +81,7 @@ export default function AdminPage() {
   const [visitPage, setVisitPage] = useState(1)
   const [size, setSize] = useState(10)
   const [tasks, setTasks] = useState<Task[]>([])
-  const [managerTasks, setManagerTasks] = useState<Task[]>([])
+  const [teamTasks, setTeamTasks] = useState<Task[]>([])
   const [form, setForm] = useState(emptyTask)
   const [editing, setEditing] = useState('')
   const [message, setMessage] = useState('')
@@ -79,7 +89,9 @@ export default function AdminPage() {
   const [signs, setSigns] = useState<Record<string, string | null>>({})
   const [archives, setArchives] = useState<Archive[]>([])
   const field = 'w-full px-3 py-2 border border-[#eadfD2] rounded-xl bg-white text-sm'
-  const choices = ownerMode ? levels : levels.filter((level) => level.id !== 'manager')
+  const ownerMode = role === 'owner'
+  const managerMode = role === 'manager'
+  const choices = ownerMode ? levels : managerMode ? levels.filter((level) => level.id !== 'manager') : levels.filter((level) => level.id !== 'manager' && level.id !== 'staff')
 
   const loadPeople = async () => {
     const supabase = createClient()
@@ -87,23 +99,23 @@ export default function AdminPage() {
     if (!auth.user) return setReady(true)
     setMine(auth.user.id)
     const { data: me } = await supabase.from('profiles').select('is_admin, member_level').eq('id', auth.user.id).single()
-    if (!me || !isStaff(me)) return setReady(true)
-    const owner = isOwner(me)
-    setOwnerMode(owner)
+    if (!me || !isTeam(me)) return setReady(true)
+    const nextRole = isOwner(me) ? 'owner' : me.member_level === 'manager' ? 'manager' : 'staff'
+    setRole(nextRole)
     setAllowed(true)
-    const jobs = owner
+    const jobs = nextRole === 'owner'
       ? supabase.from('admin_tasks').select('*').order('due_on', { ascending: true })
       : supabase.from('admin_tasks').select('*').eq('owner_id', auth.user.id).order('due_on', { ascending: true })
     const [users, taskRows, old, seen] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       jobs,
-      owner ? supabase.from('member_archives').select('*').order('deleted_at', { ascending: false }) : Promise.resolve({ data: [] }),
+      nextRole === 'owner' ? supabase.from('member_archives').select('*').order('deleted_at', { ascending: false }) : Promise.resolve({ data: [] }),
       supabase.rpc('admin_signins'),
     ])
     const list = (taskRows.data || []) as Task[]
     setPeople((users.data || []) as Profile[])
     setTasks(list.filter((task) => task.owner_id === auth.user.id))
-    setManagerTasks(owner ? list.filter((task) => task.owner_id && task.owner_id !== auth.user.id) : [])
+    setTeamTasks(nextRole === 'owner' ? list.filter((task) => task.owner_id && task.owner_id !== auth.user.id) : [])
     setArchives((old.data || []) as Archive[])
     const map: Record<string, string | null> = {}
     ;((seen.data || []) as Sign[]).forEach((row) => { map[row.id] = row.last_sign_in_at })
@@ -141,8 +153,7 @@ export default function AdminPage() {
     setMessage(error ? error.message : '저장했습니다.')
     if (!error) {
       const next = { ...patch }
-      if (patch.member_level === 'manager') next.approved = true
-      if (patch.member_level && patch.member_level !== 'manager' && !isOwner(person)) next.is_admin = false
+      if (patch.member_level === 'manager' || patch.member_level === 'staff') next.approved = true
       setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, ...next } : item))
     }
   }
@@ -214,22 +225,24 @@ export default function AdminPage() {
   }
 
   if (!ready) return <p className="text-center py-10">확인 중...</p>
-  if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리</h1><p>운영자 또는 매니저로 로그인한 뒤에 열 수 있습니다.</p></div>
+  if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리</h1><p>운영자, 매니저 또는 스태프로 로그인한 뒤에 열 수 있습니다.</p></div>
 
-  const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !isStaff(person))
+  const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !isTeam(person))
   const nameOf = (id: string) => people.find((person) => person.id === id)?.full_name || people.find((person) => person.id === id)?.nickname || '회원'
   const dueMail = tasks.filter((task) => task.remind_at && !task.reminded && new Date(task.remind_at) <= new Date())
   const managers = people.filter((person) => person.member_level === 'manager')
+  const staffers = people.filter((person) => person.member_level === 'staff')
+  const title = ownerMode ? '관리자' : managerMode ? '매니저' : '스태프'
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold">{ownerMode ? '관리자' : '매니저'}</h1>
-      <p className="text-sm">{ownerMode ? '운영자 화면입니다. 매니저 일정은 아래에서 보기만 합니다.' : '회원 자격과 본인 소통은 그대로입니다. 승인, 본인 일정, 회원 관리, 들어온 기록, 뉴스 수정이 가능합니다. 운영자 일정은 보이지 않습니다.'}</p>
+      <h1 className="text-2xl font-bold">{title}</h1>
+      <p className="text-sm">{ownerMode ? '운영자 화면입니다. 매니저와 스태프 일정은 아래에서 보기만 합니다.' : '회원 자격과 본인 소통은 그대로입니다. 승인, 본인 일정, 회원 관리, 들어온 기록, 뉴스 수정이 가능합니다. 다른 사람의 일정은 보이지 않습니다.'}</p>
       <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visitTotal}건 · 글 {postTotal}건{ownerMode ? ` · 삭제 보관 ${archives.length}건` : ''}</p>
       {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
       <section className="card p-5 space-y-3">
-        <h2 className="font-semibold">{ownerMode ? '내 일정' : '본인 일정'}</h2>
+        <h2 className="font-semibold">본인 일정</h2>
         <p className="text-sm">이 일정은 본인만 보고 고칩니다.</p>
         {dueMail.map((task) => (
           <div key={task.id} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm flex justify-between gap-3">
@@ -273,42 +286,42 @@ export default function AdminPage() {
 
       {ownerMode && (
         <section className="card p-5 space-y-4">
-          <h2 className="font-semibold">매니저가 한 일과 할 일</h2>
-          <p className="text-sm">매니저 일정은 보기만 됩니다. 고치지는 않습니다.</p>
-          {managers.length === 0 && <p className="text-sm">매니저가 없습니다.</p>}
-          {managers.map((person) => {
-            const rows = managerTasks.filter((task) => task.owner_id === person.id)
-            return (
-              <article key={person.id} className="border-t border-[#f0e6da] pt-3">
-                <p className="font-medium">{person.full_name || person.nickname || '매니저'}</p>
-                {rows.length === 0 && <p className="text-sm text-[#6d5848]">등록한 일정이 없습니다.</p>}
-                {rows.map((task) => (
-                  <p key={task.id} className="text-sm py-2">
-                    <span className="text-[#8a5a32]">{taskState(task)}</span> · {task.importance || '보통'} · {task.body}
-                    <span className="block text-xs text-[#6d5848]">기간 {task.start_on || '-'} ~ {task.end_on || '-'} · 마감 {task.due_on || '-'} · {task.company || '업체 없음'} · {task.material || '자료 없음'}</span>
-                  </p>
-                ))}
-              </article>
-            )
-          })}
+          <h2 className="font-semibold">매니저와 스태프의 한 일, 할 일</h2>
+          <p className="text-sm">운영자와 매니저가 맡긴 일입니다. 여기서는 보기만 합니다.</p>
+          <h3 className="font-medium">매니저</h3>
+          {managers.length === 0 && <p className="text-sm text-[#6d5848]">매니저가 없습니다.</p>}
+          {managers.map((person) => (
+            <article key={person.id} className="border-t border-[#f0e6da] pt-3">
+              <p className="font-medium">{person.full_name || person.nickname || '매니저'}</p>
+              <TaskList rows={teamTasks.filter((task) => task.owner_id === person.id)} />
+            </article>
+          ))}
+          <h3 className="font-medium pt-2">스태프</h3>
+          {staffers.length === 0 && <p className="text-sm text-[#6d5848]">스태프가 없습니다.</p>}
+          {staffers.map((person) => (
+            <article key={person.id} className="border-t border-[#f0e6da] pt-3">
+              <p className="font-medium">{person.full_name || person.nickname || '스태프'}</p>
+              <TaskList rows={teamTasks.filter((task) => task.owner_id === person.id)} />
+            </article>
+          ))}
         </section>
       )}
 
       <section className="card p-5 space-y-4">
         <h2 className="font-semibold">등급 승인</h2>
-        <p className="text-sm">{ownerMode ? '매니저로 바꾸면 회원 관리와 뉴스 수정이 열립니다. 운영자는 되지 않습니다.' : '회원 승인과 등급 변경, 가입 취소를 할 수 있습니다. 운영자 계정과 매니저 지정은 바꿀 수 없습니다.'}</p>
+        <p className="text-sm">{ownerMode ? '매니저와 스태프를 지정할 수 있습니다.' : managerMode ? '스태프를 지정할 수 있습니다. 매니저와 운영자는 바꿀 수 없습니다.' : '일반 회원의 승인과 등급만 바꿀 수 있습니다.'}</p>
         {people.map((person) => {
-          const locked = isOwner(person) || (!ownerMode && person.member_level === 'manager')
+          const locked = isOwner(person) || (managerMode && person.member_level === 'manager') || (!ownerMode && !managerMode && (person.member_level === 'manager' || person.member_level === 'staff'))
           return (
             <article key={person.id} className="border-b border-[#f0e6da] pb-4">
-              <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !isStaff(person) && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.member_level === 'manager' && <span className="text-xs"> 매니저</span>} {isOwner(person) && <span className="text-xs"> 관리자</span>}</p>
+              <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !isTeam(person) && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.member_level === 'manager' && <span className="text-xs"> 매니저</span>} {person.member_level === 'staff' && <span className="text-xs"> 스태프</span>} {isOwner(person) && <span className="text-xs"> 관리자</span>}</p>
               <p className="text-xs mt-1">{person.email_confirmed_at ? `이메일 확인됨 · ${new Date(person.email_confirmed_at).toLocaleString('ko-KR')} · ${person.login_email || person.contact_email || ''}` : '이메일 확인 전 · 확인 전에는 가입 신청으로 보지 않습니다.'}</p>
               <p className="text-xs text-[#6d5848]">최근 접속 {signs[person.id] ? new Date(signs[person.id] as string).toLocaleString('ko-KR') : '아직 없음'}</p>
               <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
               {person.intro && <p className="text-sm mt-2 leading-7">{person.intro}</p>}
               {!locked && (
                 <div className="mt-2 flex flex-wrap gap-2 items-center">
-                  <select value={person.member_level || 'student'} onChange={(event) => savePerson(person, { member_level: event.target.value })} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
+                  <select value={choices.some((level) => level.id === person.member_level) ? person.member_level || 'student' : 'student'} onChange={(event) => savePerson(person, { member_level: event.target.value })} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
                     {choices.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
                   </select>
                   {person.email_confirmed_at && <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>}
