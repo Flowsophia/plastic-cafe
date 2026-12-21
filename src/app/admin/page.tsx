@@ -380,4 +380,9 @@ export default function AdminPage() {
             )
           })}
           {archives.length === 0 && <p className="text-sm">삭제한 회원이 없습니다.</p>}
-          <button type="button" 
+          <button type="button" onClick={purgeArchives} className="text-sm">1년이 지난 보관만 삭제</button>
+        </section>
+      )}
+    </div>
+  )
+}
