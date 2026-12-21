@@ -227,7 +227,7 @@ export default function AdminPage() {
   if (!ready) return <p className="text-center py-10">확인 중...</p>
   if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리</h1><p>운영자, 매니저 또는 스태프로 로그인한 뒤에 열 수 있습니다.</p></div>
 
-  const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !isTeam(person))
+  const waiting = people.filter((person) => !person.approved && !isOwner(person))
   const nameOf = (id: string) => people.find((person) => person.id === id)?.full_name || people.find((person) => person.id === id)?.nickname || '회원'
   const dueMail = tasks.filter((task) => task.remind_at && !task.reminded && new Date(task.remind_at) <= new Date())
   const managers = people.filter((person) => person.member_level === 'manager')
@@ -238,7 +238,7 @@ export default function AdminPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">{title}</h1>
       <p className="text-sm">{ownerMode ? '운영자 화면입니다. 매니저와 스태프 일정은 아래에서 보기만 합니다.' : '회원 자격과 본인 소통은 그대로입니다. 승인, 본인 일정, 회원 관리, 들어온 기록, 뉴스 수정이 가능합니다. 다른 사람의 일정은 보이지 않습니다.'}</p>
-      <p className="text-sm">이메일 확인된 승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visitTotal}건 · 글 {postTotal}건{ownerMode ? ` · 삭제 보관 ${archives.length}건` : ''}</p>
+      <p className="text-sm">승인 대기 {waiting.length}명 · 회원 {people.length}명 · 들어온 기록 {visitTotal}건 · 글 {postTotal}건{ownerMode ? ` · 삭제 보관 ${archives.length}건` : ''}</p>
       {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
       <section className="card p-5 space-y-3">
@@ -314,8 +314,8 @@ export default function AdminPage() {
           const locked = isOwner(person) || (managerMode && person.member_level === 'manager') || (!ownerMode && !managerMode && (person.member_level === 'manager' || person.member_level === 'staff'))
           return (
             <article key={person.id} className="border-b border-[#f0e6da] pb-4">
-              <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !isTeam(person) && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.member_level === 'manager' && <span className="text-xs"> 매니저</span>} {person.member_level === 'staff' && <span className="text-xs"> 스태프</span>} {isOwner(person) && <span className="text-xs"> 관리자</span>}</p>
-              <p className="text-xs mt-1">{person.email_confirmed_at ? `이메일 확인됨 · ${new Date(person.email_confirmed_at).toLocaleString('ko-KR')} · ${person.login_email || person.contact_email || ''}` : '이메일 확인 전 · 확인 전에는 가입 신청으로 보지 않습니다.'}</p>
+              <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !isOwner(person) && <span className="text-xs text-[#8a5a32]"> 승인 대기</span>} {person.member_level === 'manager' && <span className="text-xs"> 매니저</span>} {person.member_level === 'staff' && <span className="text-xs"> 스태프</span>} {isOwner(person) && <span className="text-xs"> 관리자</span>}</p>
+              <p className="text-xs mt-1">{person.email_confirmed_at ? `이메일 확인됨 · ${new Date(person.email_confirmed_at).toLocaleString('ko-KR')} · ${person.login_email || person.contact_email || ''}` : '이메일 확인 전입니다. 그래도 승인할 수 있습니다.'}</p>
               <p className="text-xs text-[#6d5848]">최근 접속 {signs[person.id] ? new Date(signs[person.id] as string).toLocaleString('ko-KR') : '아직 없음'}</p>
               <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
               {person.intro && <p className="text-sm mt-2 leading-7">{person.intro}</p>}
@@ -324,8 +324,7 @@ export default function AdminPage() {
                   <select value={choices.some((level) => level.id === person.member_level) ? person.member_level || 'student' : 'student'} onChange={(event) => savePerson(person, { member_level: event.target.value })} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
                     {choices.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
                   </select>
-                  {person.email_confirmed_at && <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>}
-                  <span className="text-xs">{levelName(person.member_level)}</span>
+                  <button type="button" onClick={() => savePerson(person, { approved: true, member_level: person.member_level || 'student' })} className="text-sm rounded-full px-4 py-1.5 text-white" style={{ background: '#8a5a32' }}>{person.approved ? '승인됨' : '승인하기'}</button>
                 </div>
               )}
               {!locked && person.id !== mine && (
@@ -381,9 +380,4 @@ export default function AdminPage() {
             )
           })}
           {archives.length === 0 && <p className="text-sm">삭제한 회원이 없습니다.</p>}
-          <button type="button" onClick={purgeArchives} className="text-sm">1년이 지난 보관만 삭제</button>
-        </section>
-      )}
-    </div>
-  )
-}
+          <button type="button" 
