@@ -259,10 +259,4 @@ export default function NewsPage() {
             <h3 className="font-semibold">{lang === 'en' ? 'Post expert news' : '전문가 뉴스 올리기'}</h3>
             {fields(expertDraft, setExpertDraft)}
             {expertMessage && <p className="text-sm">{expertMessage}</p>}
-            <button className="btn-primary" style={{ color: '#fff' }}>{lang === 'en' ? 'Post expert news' : '전문가 뉴스 올리기'}</button>
-          </form>
-        )}
-      </section>
-    </div>
-  )
-}
+            <button 
