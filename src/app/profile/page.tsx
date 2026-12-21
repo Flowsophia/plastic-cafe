@@ -166,9 +166,20 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!userId) return
-    const timer = setInterval(() => loadAlerts(userId), 15000)
-    return () => clearInterval(timer)
-  }, [userId])
+    const supabase = createClient()
+    const channel = supabase
+      .channel('inbox-' + userId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: 'to_id=eq.' + userId }, (payload) => {
+        const row = payload.new as { from_id?: string; body?: string }
+        loadAlerts(userId)
+        if (row.from_id && row.from_id === target) loadNotes(userId, row.from_id)
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('Plastic Cafe 메시지', { body: row.body || '새 메시지가 도착했습니다.' })
+        }
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [userId, target])
 
   const save = async () => {
     const supabase = createClient()
@@ -332,7 +343,8 @@ export default function ProfilePage() {
               <span className="block text-xs text-[#6d5848]">{new Date(row.created_at).toLocaleString('ko-KR')}</span>
             </button>
           ))}
-          {alerts.length === 0 && <p className="text-sm">아직 도착한 메시지가 없습니다. 15초마다 다시 확인합니다.</p>}
+          {alerts.length === 0 && <p className="text-sm">아직 도착한 메시지가 없습니다. 새 메시지가 오면 바로 여기에 나타납니다.</p>}
+          <button type="button" onClick={() => Notification.requestPermission()} className="text-sm text-[#8a5a32]">브라우저 알림 켜기</button>
         </div>
         <select value={target} onChange={(event) => { setTarget(event.target.value); loadNotes(userId, event.target.value) }} className={field}>
           <option value="">대화할 사람</option>
