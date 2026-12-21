@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { LanguageProvider, useI18n } from '@/lib/i18n'
 
-const rankOf: Record<string, number> = { student: 1, industry: 2, semi: 3, expert: 4, manager: 5 }
+const rankOf: Record<string, number> = { student: 1, industry: 2, semi: 3, expert: 4, staff: 5, manager: 6 }
 
 function Chrome({ children }: { children: React.ReactNode }) {
   const { t, lang, toggle } = useI18n()
   const [loggedIn, setLoggedIn] = useState(false)
   const [canCalc, setCanCalc] = useState(false)
   const [canStudy, setCanStudy] = useState(false)
-  const [isAdmin, setIsAdmin] = useState(false)
+  const [role, setRole] = useState<'owner' | 'manager' | 'staff' | ''>('')
 
   useEffect(() => {
     const supabase = createClient()
@@ -20,16 +20,19 @@ function Chrome({ children }: { children: React.ReactNode }) {
         setLoggedIn(false)
         setCanCalc(false)
         setCanStudy(false)
-        setIsAdmin(false)
+        setRole('')
         return
       }
       setLoggedIn(true)
       const { data: profile } = await supabase.from('profiles').select('member_level, is_admin, approved').eq('id', userId).single()
-      const staff = !!profile?.is_admin || profile?.member_level === 'manager'
+      const owner = !!profile?.is_admin && profile?.member_level !== 'manager' && profile?.member_level !== 'staff'
+      const manager = profile?.member_level === 'manager'
+      const staff = profile?.member_level === 'staff'
+      const allowed = owner || manager || staff
       const rank = rankOf[profile?.member_level || ''] || 0
-      setCanCalc(staff || (!!profile?.approved && rank >= 2))
-      setCanStudy(staff || !!profile?.approved)
-      setIsAdmin(staff)
+      setCanCalc(allowed || (!!profile?.approved && rank >= 2))
+      setCanStudy(allowed || !!profile?.approved)
+      setRole(owner ? 'owner' : manager ? 'manager' : staff ? 'staff' : '')
     }
     supabase.auth.getUser().then(({ data }) => load(data.user?.id))
     const { data } = supabase.auth.onAuthStateChange((_event, session) => load(session?.user?.id))
@@ -41,6 +44,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut()
     window.location.href = '/'
   }
+  const menu = role === 'owner' ? (lang === 'ko' ? '관리자' : 'Admin') : role === 'manager' ? (lang === 'ko' ? '관리' : 'Manage') : (lang === 'ko' ? '스태프' : 'Staff')
 
   return (
     <>
@@ -56,7 +60,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
             {loggedIn && <a href="/experts" className="hover:text-[var(--accent)]">{lang === 'ko' ? '전문가' : 'Experts'}</a>}
             {canCalc && <a href="/calc" className="hover:text-[var(--accent)]">{lang === 'ko' ? '계산기' : 'Calc'}</a>}
             {loggedIn && <a href="/notifications" className="hover:text-[var(--accent)]">{t.notifications}</a>}
-            {isAdmin && <a href="/admin" className="hover:text-[var(--accent)]">{lang === 'ko' ? '관리자' : 'Admin'}</a>}
+            {role && <a href="/admin" className="hover:text-[var(--accent)]">{menu}</a>}
             {loggedIn ? (
               <button type="button" onClick={logout} className="hover:text-[var(--accent)]">{lang === 'ko' ? '로그아웃' : 'Log out'}</button>
             ) : (
