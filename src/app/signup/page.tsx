@@ -31,6 +31,9 @@ export default function SignupPage() {
   const [nick, setNick] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [verified, setVerified] = useState(false)
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
   const [show1, setShow1] = useState(false)
@@ -49,8 +52,46 @@ export default function SignupPage() {
   const [isError, setIsError] = useState(false)
   const field = 'w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-white text-[var(--foreground)]'
 
+  const sendCode = async () => {
+    setIsError(false)
+    setMessage('')
+    setSent(false)
+    setVerified(false)
+    const response = await fetch('/api/signup-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    })
+    const json = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      setIsError(true)
+      setMessage(json.error || '인증번호를 보내지 못했습니다.')
+      return
+    }
+    setSent(true)
+    setMessage('plastic.pe.kr이 인증번호 6자리를 보냈습니다. 메일함을 확인하고 아래에 적으세요.')
+  }
+
+  const confirmCode = async () => {
+    const supabase = createClient()
+    const { error } = await supabase.rpc('confirm_signup_code', { p_email: email.trim(), p_code: code })
+    if (error) {
+      setIsError(true)
+      setMessage(error.message)
+      return
+    }
+    setIsError(false)
+    setVerified(true)
+    setMessage('plastic.pe.kr 인증번호가 확인되었습니다. 이제 가입 정보를 적으세요.')
+  }
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!verified) {
+      setIsError(true)
+      setMessage('먼저 plastic.pe.kr 인증번호를 확인하세요.')
+      return
+    }
     if (!agree) {
       setIsError(true)
       setMessage('이용과 개인정보 안내에 동의해야 가입할 수 있습니다.')
@@ -139,101 +180,127 @@ export default function SignupPage() {
       })
     }
 
+    const checked = await fetch('/api/signup-confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), code, userId: data.user.id }),
+    })
+    const checkedJson = await checked.json().catch(() => ({}))
+    if (!checked.ok) {
+      setIsError(true)
+      setMessage(checkedJson.error || '인증번호 확인은 되었지만 가입 확정에 실패했습니다.')
+      setLoading(false)
+      return
+    }
+
     const asked = level === 'manager' || level === 'staff'
     setMessage(asked
-      ? '신청 메일을 보냈습니다. 메일 확인 뒤 운영자가 승인해야 매니저 또는 스태프 권한이 열립니다. 승인 전에는 일반 신청과 같습니다.'
-      : '신청 메일을 보냈습니다. 메일함의 확인 링크를 눌러야 이메일이 본인 것으로 확인되고, 그 다음에야 관리자에게 가입 신청이 보입니다.')
+      ? 'plastic.pe.kr 인증번호로 이메일을 확인했습니다. 운영자가 승인한 뒤에 매니저 또는 스태프 권한이 열립니다.'
+      : 'plastic.pe.kr 인증번호로 이메일을 확인했습니다. 운영자가 승인한 뒤에 사이트를 이용할 수 있습니다.')
     setLoading(false)
   }
 
   return (
     <div className="max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-2 text-center">회원가입</h1>
-      <p className="text-sm text-center mb-3 text-[var(--foreground)]/70">이메일 확인 전에는 관리자에게 가입 신청이 전달되지 않습니다. 이메일 하나는 한 사람만 쓸 수 있습니다.</p>
-      <p className="text-sm text-center mb-3">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 가입한 내용과 같아야 합니다. 닉네임은 등급 이름이 아니며, 이미 있는 닉네임은 쓸 수 없습니다.</p>
-      <p className="text-sm text-center mb-6">화상회의를 신청하면 Zoom, Teams 등 외부 프로그램을 사용합니다. 무료 시간과 링크를 지키는 책임은 신청한 회원에게 있고, 앞으로 생기는 서비스도 같으며 plastic.pe.kr은 책임지지 않습니다.</p>
+      <p className="text-sm text-center mb-3 text-[var(--foreground)]/70">먼저 plastic.pe.kr이 보낸 인증번호를 확인해야 가입 정보를 적을 수 있습니다. 이메일 하나는 한 사람만 쓸 수 있습니다.</p>
+      <p className="text-sm text-center mb-6">이름, 닉네임, 전화번호, 회사 이름은 나중에 아이디를 찾을 때 필요합니다. 닉네임은 등급 이름이 아니며, 이미 있는 닉네임은 쓸 수 없습니다.</p>
       <form onSubmit={handleSignup} className="card p-6 space-y-6">
-        <fieldset className="space-y-4">
-          <legend className="text-sm font-semibold text-[var(--accent)]">기본 정보</legend>
-          <div><label className="block text-sm mb-1">이름</label><input value={name} onChange={(e) => setName(e.target.value)} className={field} required /></div>
-          <div>
-            <label className="block text-sm mb-1">닉네임</label>
-            <input value={nick} onChange={(e) => setNick(e.target.value)} className={field} required />
-            <p className="text-xs mt-1 text-[var(--foreground)]/60">다른 회원이 이미 쓰는 닉네임은 가입되지 않습니다.</p>
-          </div>
-          <div><label className="block text-sm mb-1">전화번호</label><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} required placeholder="010-0000-0000" /></div>
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-semibold text-[var(--accent)]">plastic.pe.kr 이메일 인증</legend>
           <div>
             <label className="block text-sm mb-1">이메일</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} required />
-            <p className="text-xs mt-1 text-[var(--foreground)]/60">한 사람당 아이디는 하나입니다. 가입된 이메일은 다시 쓸 수 없습니다.</p>
+            <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); setVerified(false) }} className={field} required />
+            <p className="text-xs mt-1 text-[var(--foreground)]/60">인증번호는 notice@plastic.pe.kr 에서 보냅니다. 네이버나 구글이 보내는 메일이 아닙니다.</p>
           </div>
-          <div>
-            <label className="block text-sm mb-1">비밀번호</label>
-            <div className="relative">
-              <input type={show1 ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} className={field + ' pr-16'} required minLength={6} />
-              <button type="button" onClick={() => setShow1((prev) => !prev)} className="absolute right-3 top-2 text-xs text-[#8a5a32]">{show1 ? '숨기기' : '보기'}</button>
+          <button type="button" onClick={sendCode} className="text-sm rounded-full px-4 py-2 text-white" style={{ background: '#8a5a32' }}>인증번호 받기</button>
+          {sent && !verified && (
+            <div className="space-y-3">
+              <label className="block text-sm">메일로 받은 인증번호 6자리
+                <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" className={field + ' mt-1'} placeholder="123456" />
+              </label>
+              <button type="button" onClick={confirmCode} className="text-sm rounded-full px-4 py-2 text-white" style={{ background: '#8a5a32' }}>인증번호 확인</button>
             </div>
-          </div>
-          <div>
-            <label className="block text-sm mb-1">비밀번호 확인</label>
-            <div className="relative">
-              <input type={show2 ? 'text' : 'password'} value={password2} onChange={(e) => setPassword2(e.target.value)} className={field + ' pr-16'} required minLength={6} />
-              <button type="button" onClick={() => setShow2((prev) => !prev)} className="absolute right-3 top-2 text-xs text-[#8a5a32]">{show2 ? '숨기기' : '보기'}</button>
-            </div>
-            <p className="text-xs mt-1 text-[var(--foreground)]/60">위 비밀번호와 같게 한 번 더 적으세요. 보기를 누르면 글자가 보입니다.</p>
-          </div>
-          <div><label className="block text-sm mb-1">회사 이름</label><input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={field} required /></div>
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-[var(--accent)]">가입 동기</legend>
-          {motives.map((item) => (
-            <label key={item.id} className="flex items-start gap-2 text-sm">
-              <input type="radio" name="motive" value={item.id} checked={motive === item.id} onChange={() => setMotive(item.id)} className="mt-1" />
-              <span>{item.label}</span>
-            </label>
-          ))}
-          {motive === 'custom' && (
-            <textarea value={motiveText} onChange={(e) => setMotiveText(e.target.value)} rows={3} maxLength={300} className={field} placeholder="가입하려는 이유를 직접 적어 주세요." required />
           )}
+          {verified && <p className="text-sm text-green-700">이 이메일은 plastic.pe.kr 인증번호로 확인되었습니다.</p>}
         </fieldset>
 
-        <fieldset className="space-y-4">
-          <legend className="text-sm font-semibold text-[var(--foreground)]/60">선택 정보</legend>
-          <div>
-            <label className="block text-sm mb-1">회사 웹사이트</label>
-            <input value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} className={field} placeholder="www.company.com" />
-            <p className="text-xs mt-1 text-[var(--foreground)]/60">http:// 는 적지 않으셔도 됩니다.</p>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div><label className="block text-sm mb-1">직급</label><input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={field} /></div>
-            <div><label className="block text-sm mb-1">부서</label><input value={department} onChange={(e) => setDepartment(e.target.value)} className={field} /></div>
-          </div>
-          <div>
-            <label className="block text-sm mb-1">간단한 소개 (500자 이내)</label>
-            <textarea value={intro} maxLength={500} rows={5} onChange={(e) => setIntro(e.target.value)} className={field} placeholder="플라스틱과 관련해 해 오신 일, 관심 분야를 짧게 적어 주세요." />
-            <p className="text-xs text-right mt-1">{intro.length}/500</p>
-          </div>
-        </fieldset>
+        {verified && (
+          <>
+            <fieldset className="space-y-4">
+              <legend className="text-sm font-semibold text-[var(--accent)]">기본 정보</legend>
+              <div><label className="block text-sm mb-1">이름</label><input value={name} onChange={(e) => setName(e.target.value)} className={field} required /></div>
+              <div>
+                <label className="block text-sm mb-1">닉네임</label>
+                <input value={nick} onChange={(e) => setNick(e.target.value)} className={field} required />
+              </div>
+              <div><label className="block text-sm mb-1">전화번호</label><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} required placeholder="010-0000-0000" /></div>
+              <div>
+                <label className="block text-sm mb-1">비밀번호</label>
+                <div className="relative">
+                  <input type={show1 ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} className={field + ' pr-16'} required minLength={6} />
+                  <button type="button" onClick={() => setShow1((prev) => !prev)} className="absolute right-3 top-2 text-xs text-[#8a5a32]">{show1 ? '숨기기' : '보기'}</button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm mb-1">비밀번호 확인</label>
+                <div className="relative">
+                  <input type={show2 ? 'text' : 'password'} value={password2} onChange={(e) => setPassword2(e.target.value)} className={field + ' pr-16'} required minLength={6} />
+                  <button type="button" onClick={() => setShow2((prev) => !prev)} className="absolute right-3 top-2 text-xs text-[#8a5a32]">{show2 ? '숨기기' : '보기'}</button>
+                </div>
+              </div>
+              <div><label className="block text-sm mb-1">회사 이름</label><input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={field} required /></div>
+            </fieldset>
 
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-[var(--accent)]">등급</legend>
-          {levels.map((item) => (
-            <label key={item.id} className="flex items-start gap-2 text-sm">
-              <input type="radio" name="level" value={item.id} checked={level === item.id} onChange={() => setLevel(item.id)} className="mt-1" />
-              <span><strong>{item.label}</strong> · {item.hint}</span>
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-semibold text-[var(--accent)]">가입 동기</legend>
+              {motives.map((item) => (
+                <label key={item.id} className="flex items-start gap-2 text-sm">
+                  <input type="radio" name="motive" value={item.id} checked={motive === item.id} onChange={() => setMotive(item.id)} className="mt-1" />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+              {motive === 'custom' && (
+                <textarea value={motiveText} onChange={(e) => setMotiveText(e.target.value)} rows={3} maxLength={300} className={field} placeholder="가입하려는 이유를 직접 적어 주세요." required />
+              )}
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <legend className="text-sm font-semibold text-[var(--foreground)]/60">선택 정보</legend>
+              <div>
+                <label className="block text-sm mb-1">회사 웹사이트</label>
+                <input value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} className={field} placeholder="www.company.com" />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div><label className="block text-sm mb-1">직급</label><input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={field} /></div>
+                <div><label className="block text-sm mb-1">부서</label><input value={department} onChange={(e) => setDepartment(e.target.value)} className={field} /></div>
+              </div>
+              <div>
+                <label className="block text-sm mb-1">간단한 소개 (500자 이내)</label>
+                <textarea value={intro} maxLength={500} rows={5} onChange={(e) => setIntro(e.target.value)} className={field} placeholder="플라스틱과 관련해 해 오신 일, 관심 분야를 짧게 적어 주세요." />
+                <p className="text-xs text-right mt-1">{intro.length}/500</p>
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-semibold text-[var(--accent)]">등급</legend>
+              {levels.map((item) => (
+                <label key={item.id} className="flex items-start gap-2 text-sm">
+                  <input type="radio" name="level" value={item.id} checked={level === item.id} onChange={() => setLevel(item.id)} className="mt-1" />
+                  <span><strong>{item.label}</strong> · {item.hint}</span>
+                </label>
+              ))}
+            </fieldset>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" required />
+              <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었습니다. plastic.pe.kr 인증번호를 입력해야 가입이 진행되며, 이름·닉네임·전화번호·회사 이름은 아이디를 찾을 때 필요합니다. 매니저나 스태프를 신청해도 운영자가 승인하기 전에는 권한이 없습니다.</span>
             </label>
-          ))}
-          <p className="text-sm">매니저와 스태프는 신청입니다. 승인 전에는 회원 관리, 일정, 뉴스 수정이 열리지 않습니다. 등급을 확인할 자료가 있으면 사이트에 올리지 말고 <a href="mailto:asiafield@msn.com" className="text-[var(--accent)]">asiafield@msn.com</a>으로 보내 주세요. 메일 제목에 가입 이메일을 적어 주시면 됩니다.</p>
-        </fieldset>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" required />
-          <span><a href="/terms" target="_blank" className="text-[var(--accent)]">이용과 개인정보 안내</a>를 읽었습니다. 가입 메일의 확인 링크를 눌러야 신청이 관리자에게 보이며, 이름·닉네임·전화번호·회사 이름은 아이디를 찾을 때 필요하므로 정확히 보관되는 데 동의합니다. 매니저나 스태프를 신청해도 운영자가 승인하기 전에는 그 권한이 없습니다. 화상회의와 앞으로 추가되는 외부 서비스의 사용 책임이 신청한 회원에게 있다는 점, 활동하지 않으면 이용이 제한될 수 있고, 개인정보 보관에도 동의합니다. 동의하지 않으면 가입할 수 없습니다.</span>
-        </label>
+            <button type="submit" disabled={loading || !agree} className="w-full rounded-xl py-3 font-semibold" style={{ color: '#ffffff', background: agree ? 'linear-gradient(135deg, #1f7ed6, #14b3c7)' : '#9ca3af' }}>
+              {loading ? '신청 중...' : '가입 신청'}
+            </button>
+          </>
+        )}
         {message && <p className={`text-sm ${isError ? 'text-red-600' : 'text-green-700'}`}>{message}</p>}
-        <button type="submit" disabled={loading || !agree} className="w-full rounded-xl py-3 font-semibold" style={{ color: '#ffffff', background: agree ? 'linear-gradient(135deg, #1f7ed6, #14b3c7)' : '#9ca3af' }}>
-          {loading ? '신청 중...' : '가입 신청'}
-        </button>
       </form>
     </div>
   )
