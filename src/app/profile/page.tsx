@@ -7,6 +7,7 @@ import Link from 'next/link'
 
 type Person = { id: string; full_name?: string | null; nickname?: string | null; is_admin?: boolean | null; member_level?: string | null; approved?: boolean | null; avatar_url?: string | null }
 type Note = { id: string; from_id: string; to_id: string; body: string; created_at: string }
+type Alert = { id: string; from_id: string; body: string; created_at: string }
 type Guest = { userId: string }
 type Meeting = { id: string; host_id: string; program_label: string | null; link: string | null; starts_at: string; duration_min: number; status: string | null; meeting_people?: { user_id: string | null; display_name: string | null }[] }
 type Inbox = { id: string; notice_id: string; user_id: string; status: string; reply: string | null; notices: { title?: string | null; body: string; needs_approval: boolean; created_at: string; audience: string } | null }
@@ -67,6 +68,7 @@ export default function ProfilePage() {
   const [people, setPeople] = useState<Person[]>([])
   const [target, setTarget] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
+  const [alerts, setAlerts] = useState<Alert[]>([])
   const [text, setText] = useState('')
   const [message, setMessage] = useState('')
   const [programId, setProgramId] = useState('zoom')
@@ -92,6 +94,18 @@ export default function ProfilePage() {
   const maxMinutes = programId === 'other' ? Math.min(180, Math.max(15, otherMinutes || 40)) : program.minutes
   const durationChoices = steps.filter((item) => item <= maxMinutes)
 
+  const loadAlerts = async (mine: string) => {
+    const supabase = createClient()
+    const { data } = await supabase.from('direct_messages').select('id, from_id, body, created_at').eq('to_id', mine).order('created_at', { ascending: false }).limit(40)
+    const seen = new Set<string>()
+    const latest: Alert[] = []
+    ;((data || []) as Alert[]).forEach((row) => {
+      if (seen.has(row.from_id)) return
+      seen.add(row.from_id)
+      latest.push(row)
+    })
+    setAlerts(latest)
+  }
   const loadNotes = async (mine: string, other: string) => {
     if (!other) return setNotes([])
     const supabase = createClient()
@@ -141,6 +155,7 @@ export default function ProfilePage() {
       const members = await supabase.rpc('list_talk_people')
       const list = (members.data || []) as Person[]
       setPeople(list)
+      await loadAlerts(user.id)
       const manager = list.find((person) => person.is_admin)
       if (manager) { setTarget(manager.id); loadNotes(user.id, manager.id) }
       await loadMeetings()
@@ -148,6 +163,12 @@ export default function ProfilePage() {
       setReady(true)
     })
   }, [router])
+
+  useEffect(() => {
+    if (!userId) return
+    const timer = setInterval(() => loadAlerts(userId), 15000)
+    return () => clearInterval(timer)
+  }, [userId])
 
   const save = async () => {
     const supabase = createClient()
@@ -302,6 +323,17 @@ export default function ProfilePage() {
 
       <section className="card p-6 space-y-3">
         <h2 className="font-semibold">메시지</h2>
+        <div className="rounded-2xl border border-[#eadfD2] bg-[#fffaf3] p-3 space-y-2">
+          <p className="text-sm font-medium">도착한 메시지</p>
+          {alerts.map((row) => (
+            <button type="button" key={row.id} onClick={() => { setTarget(row.from_id); loadNotes(userId, row.from_id) }} className="w-full text-left rounded-xl bg-white border border-[#eadfD2] px-3 py-2">
+              <span className="block text-sm font-medium">{label(people.find((person) => person.id === row.from_id) || { id: row.from_id })}</span>
+              <span className="block text-sm">{row.body}</span>
+              <span className="block text-xs text-[#6d5848]">{new Date(row.created_at).toLocaleString('ko-KR')}</span>
+            </button>
+          ))}
+          {alerts.length === 0 && <p className="text-sm">아직 도착한 메시지가 없습니다. 15초마다 다시 확인합니다.</p>}
+        </div>
         <select value={target} onChange={(event) => { setTarget(event.target.value); loadNotes(userId, event.target.value) }} className={field}>
           <option value="">대화할 사람</option>
           {people.map((person) => <option key={person.id} value={person.id}>{label(person)}</option>)}
@@ -322,10 +354,12 @@ export default function ProfilePage() {
         <h2 className="font-semibold">공지</h2>
         {isAdmin && (
           <div className="space-y-3 border-b border-[#f0e6da] pb-4">
-            <p className="text-sm">전체, 매니저, 스태프 또는 한 등급에게 각자 따로 전달됩니다.</p>
-            <select value={audience} onChange={(event) => setAudience(event.target.value)} className={field}>
-              {audiences.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+            <p className="text-sm">받을 사람을 고르세요. 전체, 매니저, 스태프, 전문가, 준전문가, 업종 종사자, 학생에게 각자 따로 전달됩니다.</p>
+            <div className="flex flex-wrap gap-2">
+              {audiences.map((item) => (
+                <button type="button" key={item.id} onClick={() => setAudience(item.id)} className="rounded-full px-3 py-1.5 text-sm border" style={audience === item.id ? { background: '#8a5a32', color: '#fff', borderColor: '#8a5a32' } : { background: '#fff', borderColor: '#eadfD2' }}>{item.name}</button>
+              ))}
+            </div>
             <input value={noticeTitle} onChange={(event) => setNoticeTitle(event.target.value)} placeholder="제목" className={field} />
             <textarea value={noticeBody} onChange={(event) => setNoticeBody(event.target.value)} rows={4} placeholder="공지 내용" className={field} />
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={needYes} onChange={(event) => setNeedYes(event.target.checked)} />승인 또는 거절이 필요합니다</label>
