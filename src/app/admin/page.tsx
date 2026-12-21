@@ -11,10 +11,11 @@ type Archive = { id: string; full_name?: string | null; nickname?: string | null
 type Sign = { id: string; email: string | null; last_sign_in_at: string | null }
 
 const levels = [
-  { id: 'student', name: '학생' },
-  { id: 'industry', name: '업종 종사자' },
-  { id: 'semi', name: '준전문가' },
+  { id: 'manager', name: '매니저' },
   { id: 'expert', name: '전문가' },
+  { id: 'semi', name: '준전문가' },
+  { id: 'industry', name: '업종 종사자' },
+  { id: 'student', name: '학생' },
 ]
 const importances = ['낮음', '보통', '중요', '긴급']
 const levelName = (id?: string | null) => levels.find((item) => item.id === id)?.name || '미정'
@@ -26,6 +27,8 @@ const reasons = [
   { id: 'request', title: '본인 요청', text: '요청하신 대로 회원 가입을 취소했습니다. 이용해 주셔서 감사합니다.' },
 ]
 const emptyTask = { body: '', due_on: '', start_on: '', end_on: '', importance: '보통', company: '', material: '', remind_at: '' }
+const isOwner = (person: Profile) => !!person.is_admin && person.member_level !== 'manager'
+const isStaff = (person: { is_admin?: boolean | null; member_level?: string | null }) => !!person.is_admin || person.member_level === 'manager'
 
 function letter(name: string, action: string, reason: string) {
   return `${name} 님께\n\nPlastic Cafe를 이용해 주셔서 감사합니다.\n회원 ${action}을 아래와 같이 정중히 안내드립니다.\n\n${reason}\n\n이미 나누어 주신 이야기에는 감사드립니다.\n다시 참여를 원하시면 asiafield@msn.com 으로 연락해 주세요.\n\nPlastic Cafe 운영자 유현\nasiafield@msn.com`
@@ -78,8 +81,8 @@ export default function AdminPage() {
     const { data: auth } = await supabase.auth.getUser()
     if (!auth.user) return setReady(true)
     setMine(auth.user.id)
-    const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', auth.user.id).single()
-    if (!me?.is_admin) return setReady(true)
+    const { data: me } = await supabase.from('profiles').select('is_admin, member_level').eq('id', auth.user.id).single()
+    if (!me || !isStaff(me)) return setReady(true)
     setAllowed(true)
     const [users, jobs, old, seen] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
@@ -117,10 +120,19 @@ export default function AdminPage() {
   }, [allowed, postPage, size])
 
   const savePerson = async (person: Profile, patch: Partial<Profile>) => {
+    const next = { ...patch }
+    if (patch.member_level) {
+      if (patch.member_level === 'manager') {
+        next.is_admin = true
+        next.approved = true
+      } else if (!isOwner(person)) {
+        next.is_admin = false
+      }
+    }
     const supabase = createClient()
-    const { error } = await supabase.from('profiles').update(patch).eq('id', person.id)
+    const { error } = await supabase.from('profiles').update(next).eq('id', person.id)
     setMessage(error ? error.message : '저장했습니다.')
-    if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, ...patch } : item))
+    if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, ...next } : item))
   }
   const saveTask = async () => {
     if (!form.body.trim()) return setMessage('할 일을 적으세요.')
@@ -166,7 +178,7 @@ export default function AdminPage() {
     return email
   }
   const cancelApproval = async (person: Profile) => {
-    if (person.id === mine) return setMessage('본인 계정은 취소할 수 없습니다.')
+    if (person.id === mine || isOwner(person)) return setMessage('운영자 계정은 취소할 수 없습니다.')
     const email = await notify(person, '승인 취소')
     const supabase = createClient()
     const { error } = await supabase.from('profiles').update({ approved: false }).eq('id', person.id)
@@ -174,7 +186,7 @@ export default function AdminPage() {
     if (!error) setPeople((prev) => prev.map((item) => item.id === person.id ? { ...item, approved: false } : item))
   }
   const removeMember = async (person: Profile) => {
-    if (person.id === mine || person.is_admin) return setMessage('관리자 계정은 지우지 않습니다.')
+    if (person.id === mine || isOwner(person)) return setMessage('운영자 계정은 지우지 않습니다.')
     const reason = reasons.find((item) => item.id === (reasonOf[person.id] || 'quiet')) || reasons[0]
     if (!confirm(`${person.full_name || person.nickname} 님의 가입을 취소할까요?\n이유: ${reason.title}\n가입 기록은 1년 보관됩니다.`)) return
     const supabase = createClient()
@@ -190,9 +202,9 @@ export default function AdminPage() {
   }
 
   if (!ready) return <p className="text-center py-10">확인 중...</p>
-  if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리자</h1><p>관리자로 로그인한 뒤에 열 수 있습니다.</p></div>
+  if (!allowed) return <div className="card p-8 max-w-xl mx-auto"><h1 className="text-2xl font-bold mb-3">관리자</h1><p>관리자 또는 매니저로 로그인한 뒤에 열 수 있습니다.</p></div>
 
-  const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !person.is_admin)
+  const waiting = people.filter((person) => person.email_confirmed_at && !person.approved && !isStaff(person))
   const nameOf = (id: string) => people.find((person) => person.id === id)?.full_name || people.find((person) => person.id === id)?.nickname || '회원'
   const dueMail = tasks.filter((task) => task.remind_at && !task.reminded && new Date(task.remind_at) <= new Date())
 
@@ -247,10 +259,10 @@ export default function AdminPage() {
 
       <section className="card p-5 space-y-4">
         <h2 className="font-semibold">등급 승인</h2>
-        <p className="text-sm">이메일 확인이 끝난 회원만 가입 신청으로 봅니다. 최근 접속은 로그인 시각입니다.</p>
+        <p className="text-sm">이메일 확인이 끝난 회원만 가입 신청으로 봅니다. 매니저로 바꾸면 관리자와 같은 기능을 갖습니다. 다시 다른 등급으로 내리면 그 권한은 빠집니다.</p>
         {people.map((person) => (
           <article key={person.id} className="border-b border-[#f0e6da] pb-4">
-            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !person.is_admin && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.is_admin && <span className="text-xs">관리자</span>}</p>
+            <p className="font-medium">{person.full_name || person.nickname || '이름 없음'} {!person.approved && !isStaff(person) && person.email_confirmed_at && <span className="text-xs text-[#8a5a32]">승인 대기</span>} {person.member_level === 'manager' && <span className="text-xs"> 매니저</span>} {isOwner(person) && <span className="text-xs"> 관리자</span>}</p>
             <p className="text-xs mt-1">{person.email_confirmed_at ? `이메일 확인됨 · ${new Date(person.email_confirmed_at).toLocaleString('ko-KR')} · ${person.login_email || person.contact_email || ''}` : '이메일 확인 전 · 확인 전에는 가입 신청으로 보지 않습니다.'}</p>
             <p className="text-xs text-[#6d5848]">최근 접속 {signs[person.id] ? new Date(signs[person.id] as string).toLocaleString('ko-KR') : '아직 없음'}</p>
             <p className="text-xs text-[#6d5848] mt-1">{person.company_name || '회사 없음'} · {person.department || '-'} · {person.job_title || '-'} · {person.phone || '전화 없음'}</p>
@@ -262,7 +274,7 @@ export default function AdminPage() {
               {person.email_confirmed_at && <button type="button" onClick={() => savePerson(person, { approved: true })} className="text-sm rounded-full px-3 py-1 text-white" style={{ background: person.approved ? '#8a5a32' : '#9aa' }}>{person.approved ? '승인됨' : '승인'}</button>}
               <span className="text-xs">{levelName(person.member_level)}</span>
             </div>
-            {!person.is_admin && person.id !== mine && (
+            {!isOwner(person) && person.id !== mine && (
               <div className="mt-2 flex flex-wrap gap-2 items-center">
                 <select value={reasonOf[person.id] || 'quiet'} onChange={(event) => setReasonOf((prev) => ({ ...prev, [person.id]: event.target.value }))} className="border border-[#eadfD2] rounded-lg px-2 py-1 text-sm bg-white">
                   {reasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.title}</option>)}
