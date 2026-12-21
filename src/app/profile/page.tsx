@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
-type Person = { id: string; full_name?: string | null; nickname?: string | null; is_admin?: boolean | null; avatar_url?: string | null }
+type Person = { id: string; full_name?: string | null; nickname?: string | null; is_admin?: boolean | null; member_level?: string | null; approved?: boolean | null; avatar_url?: string | null }
 type Note = { id: string; from_id: string; to_id: string; body: string; created_at: string }
 type Guest = { userId: string }
 type Meeting = { id: string; host_id: string; program_label: string | null; link: string | null; starts_at: string; duration_min: number; status: string | null; meeting_people?: { user_id: string | null; display_name: string | null }[] }
@@ -26,6 +26,8 @@ const programs = [
 const steps = [15, 30, 40, 60, 90, 120, 180]
 const audiences = [
   { id: 'all', name: '전체' },
+  { id: 'manager', name: '매니저' },
+  { id: 'staff', name: '스태프' },
   { id: 'expert', name: '전문가' },
   { id: 'semi', name: '준전문가' },
   { id: 'industry', name: '업종 종사자' },
@@ -136,7 +138,7 @@ export default function ProfilePage() {
       setAvatar(profile?.avatar_url || '')
       const writings = await supabase.from('posts').select('id, title, created_at, view_count, like_count').eq('user_id', user.id).order('created_at', { ascending: false })
       setPosts(writings.data || [])
-      const members = await supabase.from('profiles').select('id, full_name, nickname, is_admin, avatar_url').neq('id', user.id).order('is_admin', { ascending: false })
+      const members = await supabase.rpc('list_talk_people')
       const list = (members.data || []) as Person[]
       setPeople(list)
       const manager = list.find((person) => person.is_admin)
@@ -213,10 +215,7 @@ export default function ProfilePage() {
     const body = noticeBody.trim()
     if (!body) return setMessage('공지 내용을 적으세요.')
     const supabase = createClient()
-    let query = supabase.from('profiles').select('id').eq('is_admin', false)
-    if (audience !== 'all') query = query.eq('member_level', audience)
-    const targets = await query
-    const ids = (targets.data || []).map((person) => person.id)
+    const ids = people.filter((person) => audience === 'all' || person.member_level === audience).map((person) => person.id)
     if (!ids.length) return setMessage('보낼 회원이 없습니다.')
     const { data, error } = await supabase.from('notices').insert({
       from_id: userId, title: noticeTitle.trim(), body, audience, needs_approval: needYes,
@@ -262,7 +261,11 @@ export default function ProfilePage() {
 
   if (!ready) return <p className="text-center py-10">불러오는 중...</p>
   const student = level === 'student'
-  const label = (person: Person) => (person.is_admin ? '관리자 · ' : '') + (person.full_name || person.nickname || '회원')
+  const label = (person: Person) => {
+    const rank = person.member_level === 'manager' ? '매니저' : person.member_level === 'staff' ? '스태프' : person.member_level === 'expert' ? '전문가' : person.member_level === 'semi' ? '준전문가' : person.member_level === 'industry' ? '업종 종사자' : person.member_level === 'student' ? '학생' : (person.is_admin ? '운영자' : '')
+    const wait = person.approved ? '' : ' · 승인 대기'
+    return (person.full_name || person.nickname || '회원') + (rank ? ' · ' + rank : '') + wait
+  }
   const who = (id: string) => label(people.find((person) => person.id === id) || { id })
   const preview = meetDate ? `${whenText(new Date(`${meetDate}T${meetHour}:${meetMinute}:00`).toISOString())} · ${duration}분` : '날짜를 고르면 여기에 시각이 보입니다.'
   const visibleInbox = inbox.filter((row) => row.status !== 'deleted')
@@ -319,7 +322,7 @@ export default function ProfilePage() {
         <h2 className="font-semibold">공지</h2>
         {isAdmin && (
           <div className="space-y-3 border-b border-[#f0e6da] pb-4">
-            <p className="text-sm">전체 또는 한 등급에게 각자 따로 전달됩니다.</p>
+            <p className="text-sm">전체, 매니저, 스태프 또는 한 등급에게 각자 따로 전달됩니다.</p>
             <select value={audience} onChange={(event) => setAudience(event.target.value)} className={field}>
               {audiences.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
