@@ -42,6 +42,7 @@ export default function NewsPage() {
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [isManager, setIsManager] = useState(false)
+  const [isStaff, setIsStaff] = useState(false)
   const [isExpert, setIsExpert] = useState(false)
   const [rows, setRows] = useState<Digest[]>([])
   const [country, setCountry] = useState('미국')
@@ -58,13 +59,15 @@ export default function NewsPage() {
     const { data: auth } = await supabase.auth.getUser()
     if (!auth.user) return
     const { data: profile } = await supabase.from('profiles').select('approved, is_admin, member_level').eq('id', auth.user.id).single()
-    const admin = !!profile?.is_admin && profile?.member_level !== 'manager'
+    const admin = !!profile?.is_admin && profile?.member_level !== 'manager' && profile?.member_level !== 'staff'
     const manager = profile?.member_level === 'manager'
+    const staffer = profile?.member_level === 'staff'
     const expert = !!profile?.approved && profile?.member_level === 'expert'
     setIsAdmin(admin)
     setIsManager(!!manager)
+    setIsStaff(!!staffer)
     setIsExpert(expert)
-    if (!admin && !manager && !expert) return
+    if (!admin && !manager && !staffer && !expert) return
     const { data: news } = await supabase.from('news_digests').select('id, title, title_ko, summary, published_on, source_name, source_url, audience, country, topic').order('published_on', { ascending: false })
     setRows((news || []) as Digest[])
   }
@@ -128,7 +131,7 @@ export default function NewsPage() {
   }
 
   const field = 'w-full px-3 py-2 border border-[#eadfD2] rounded-xl bg-white'
-  const canEditNews = isAdmin || isManager
+  const canEditNews = isAdmin || isManager || isStaff
   const adminRows = rows.filter((row) => row.audience !== 'expert')
   const expertNews = rows.filter((row) => row.audience === 'expert')
   const loose = adminRows.filter((row) => !row.country || !topicNames.includes(row.topic || ''))
