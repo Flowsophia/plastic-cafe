@@ -60,8 +60,8 @@ export default function NewsPage() {
     if (!auth.user) return
     const { data: profile } = await supabase.from('profiles').select('approved, is_admin, member_level').eq('id', auth.user.id).single()
     const admin = !!profile?.is_admin && profile?.member_level !== 'manager' && profile?.member_level !== 'staff'
-    const manager = profile?.member_level === 'manager'
-    const staffer = profile?.member_level === 'staff'
+    const manager = profile?.member_level === 'manager' && !!profile?.approved
+    const staffer = profile?.member_level === 'staff' && !!profile?.approved
     const expert = !!profile?.approved && profile?.member_level === 'expert'
     setIsAdmin(admin)
     setIsManager(!!manager)
@@ -259,4 +259,10 @@ export default function NewsPage() {
             <h3 className="font-semibold">{lang === 'en' ? 'Post expert news' : '전문가 뉴스 올리기'}</h3>
             {fields(expertDraft, setExpertDraft)}
             {expertMessage && <p className="text-sm">{expertMessage}</p>}
-            <button 
+            <button className="btn-primary" style={{ color: '#fff' }}>{lang === 'en' ? 'Post expert news' : '전문가 뉴스 올리기'}</button>
+          </form>
+        )}
+      </section>
+    </div>
+  )
+}
