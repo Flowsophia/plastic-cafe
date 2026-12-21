@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { LanguageProvider, useI18n } from '@/lib/i18n'
 
-const rankOf: Record<string, number> = { student: 1, industry: 2, semi: 3, expert: 4 }
+const rankOf: Record<string, number> = { student: 1, industry: 2, semi: 3, expert: 4, manager: 5 }
 
 function Chrome({ children }: { children: React.ReactNode }) {
   const { t, lang, toggle } = useI18n()
@@ -25,10 +25,11 @@ function Chrome({ children }: { children: React.ReactNode }) {
       }
       setLoggedIn(true)
       const { data: profile } = await supabase.from('profiles').select('member_level, is_admin, approved').eq('id', userId).single()
+      const staff = !!profile?.is_admin || profile?.member_level === 'manager'
       const rank = rankOf[profile?.member_level || ''] || 0
-      setCanCalc(!!profile?.is_admin || (!!profile?.approved && rank >= 2))
-      setCanStudy(!!profile?.is_admin || !!profile?.approved)
-      setIsAdmin(!!profile?.is_admin)
+      setCanCalc(staff || (!!profile?.approved && rank >= 2))
+      setCanStudy(staff || !!profile?.approved)
+      setIsAdmin(staff)
     }
     supabase.auth.getUser().then(({ data }) => load(data.user?.id))
     const { data } = supabase.auth.onAuthStateChange((_event, session) => load(session?.user?.id))
