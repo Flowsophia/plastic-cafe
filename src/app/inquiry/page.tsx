@@ -25,6 +25,7 @@ export default function InquiryPage() {
   const [team, setTeam] = useState(false)
   const [writing, setWriting] = useState(false)
   const [verified, setVerified] = useState(false)
+  const [sent, setSent] = useState(false)
   const [form, setForm] = useState({ kind: 'tech', name: '', phone: '', email: '', company: '', body: '', password: '', code: '', last4: '' })
   const [openId, setOpenId] = useState('')
   const [password, setPassword] = useState('')
@@ -33,7 +34,7 @@ export default function InquiryPage() {
   const [reason, setReason] = useState('')
   const [bans, setBans] = useState<Ban[]>([])
   const [message, setMessage] = useState('')
-  const field = 'w-full px-3 py-2 border border-[#eadfD2] rounded-xl bg-white text-sm'
+  const field = 'w-full mt-1 px-3 py-2 border border-[#eadfD2] rounded-xl bg-white text-sm'
 
   const loadList = async (next = page) => {
     const supabase = createClient()
@@ -62,19 +63,23 @@ export default function InquiryPage() {
 
   const sendCode = async () => {
     setMessage('')
+    setSent(false)
     const response = await fetch('/api/inquiry-code', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: form.email, phone: form.phone }),
     })
-    const json = await response.json()
-    setMessage(response.ok ? '인증번호를 이메일로 보냈습니다. 10분 안에 입력하세요.' : (json.error || '인증번호를 보내지 못했습니다.'))
+    const json = await response.json().catch(() => ({}))
+    if (!response.ok) return setMessage(json.error || '인증번호를 보내지 못했습니다.')
+    setSent(true)
+    setMessage('인증번호 6자리를 이메일로 보냈습니다. 메일함을 확인하고 아래 칸에 적으세요.')
   }
   const confirmCode = async () => {
+    if (!sent) return setMessage('먼저 이메일로 인증번호 받기를 누르세요.')
     const supabase = createClient()
     const { error } = await supabase.rpc('confirm_inquiry_code', { p_email: form.email, p_phone: form.phone, p_code: form.code, p_last4: form.last4 })
     if (error) return setMessage(error.message)
     setVerified(true)
-    setMessage('이메일과 전화번호 확인이 끝났습니다. 이제 문의를 적을 수 있습니다.')
+    setMessage('확인되었습니다. 이제 문의 내용을 적으세요.')
   }
   const create = async () => {
     const supabase = createClient()
@@ -85,6 +90,7 @@ export default function InquiryPage() {
     if (error) return setMessage(error.message)
     setMessage('문의를 저장했습니다. 날짜와 시간은 자동으로 들어갔습니다.')
     setVerified(false)
+    setSent(false)
     setForm({ kind: 'tech', name: '', phone: '', email: '', company: '', body: '', password: '', code: '', last4: '' })
     setWriting(false)
     setPage(1)
@@ -132,28 +138,49 @@ export default function InquiryPage() {
       {message && <p className="text-sm text-[#8a5a32]">{message}</p>}
 
       {writing && (
-        <form onSubmit={(event) => { event.preventDefault(); verified ? create() : confirmCode() }} className="card p-5 space-y-3">
-          <input type="email" value={form.email} onChange={(event) => { setForm({ ...form, email: event.target.value }); setVerified(false) }} placeholder="이메일" className={field} required />
-          <input value={form.phone} onChange={(event) => { setForm({ ...form, phone: event.target.value }); setVerified(false) }} placeholder="전화번호" className={field} required />
-          <button type="button" onClick={sendCode} className="text-sm text-[#8a5a32]">인증번호 받기</button>
-          <input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="이메일로 온 인증번호" className={field} required />
-          <input value={form.last4} onChange={(event) => setForm({ ...form, last4: event.target.value })} placeholder="전화번호 끝 4자리" className={field} required />
+        <div className="card p-5 space-y-3">
+          <label className="block text-sm">이메일
+            <input type="email" name="inquiry-email" autoComplete="email" value={form.email} onChange={(event) => { setForm({ ...form, email: event.target.value }); setVerified(false); setSent(false) }} className={field} required />
+          </label>
+          <label className="block text-sm">전화번호
+            <input name="inquiry-phone" autoComplete="tel" value={form.phone} onChange={(event) => { setForm({ ...form, phone: event.target.value }); setVerified(false); setSent(false) }} className={field} required />
+          </label>
+          <button type="button" onClick={sendCode} className="btn-primary" style={{ color: '#fff' }}>이메일로 인증번호 받기</button>
+          {sent && (
+            <>
+              <label className="block text-sm">메일로 받은 인증번호 6자리
+                <input name="inquiry-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.replace(/\D/g, '') })} placeholder="123456" className={field} />
+              </label>
+              <label className="block text-sm">전화번호 끝 4자리
+                <input name="phone-last4" inputMode="numeric" autoComplete="off" maxLength={4} value={form.last4} onChange={(event) => setForm({ ...form, last4: event.target.value.replace(/\D/g, '') })} placeholder="끝 4자리" className={field} />
+              </label>
+              <button type="button" onClick={confirmCode} className="btn-primary" style={{ color: '#fff' }}>인증번호 확인</button>
+            </>
+          )}
           {verified && (
             <>
-              <label className="text-xs">어떤 부분
+              <label className="block text-sm">어떤 부분
                 <select value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })} className={field}>
                   {kinds.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </label>
-              <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="이름" className={field} required />
-              <input value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} placeholder="회사, 없으면 개인" className={field} />
-              <textarea value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} placeholder="문의 내용" rows={6} className={field} required />
-              <input type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="문의 비밀번호, 4자 이상" className={field} required minLength={4} />
+              <label className="block text-sm">이름
+                <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className={field} required />
+              </label>
+              <label className="block text-sm">회사, 없으면 개인
+                <input value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} className={field} />
+              </label>
+              <label className="block text-sm">문의 내용
+                <textarea value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} rows={6} className={field} required />
+              </label>
+              <label className="block text-sm">문의 비밀번호, 4자 이상
+                <input type="password" autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className={field} minLength={4} />
+              </label>
               <p className="text-xs text-[#6d5848]">이 비밀번호는 운영자, 매니저, 스태프가 볼 수 있습니다. 날짜와 시간은 자동으로 저장됩니다.</p>
+              <button type="button" onClick={create} className="btn-primary" style={{ color: '#fff' }}>문의 저장</button>
             </>
           )}
-          <button className="btn-primary" style={{ color: '#fff' }}>{verified ? '문의 저장' : '인증 확인'}</button>
-        </form>
+        </div>
       )}
 
       <section className="card p-5">
@@ -180,10 +207,10 @@ export default function InquiryPage() {
         <section className="card p-5 space-y-3">
           <h2 className="font-semibold">문의 창</h2>
           {!detail && !team && (
-            <form onSubmit={(event) => { event.preventDefault(); open(openId, password) }} className="space-y-3">
-              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={field} placeholder="문의 비밀번호" required />
-              <button className="btn-primary" style={{ color: '#fff' }}>열기</button>
-            </form>
+            <div className="space-y-3">
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={field} placeholder="문의 비밀번호" />
+              <button type="button" onClick={() => open(openId, password)} className="btn-primary" style={{ color: '#fff' }}>열기</button>
+            </div>
           )}
           {detail && (
             <>
@@ -214,11 +241,11 @@ export default function InquiryPage() {
         <section className="card p-5 space-y-3">
           <h2 className="font-semibold">블랙리스트</h2>
           <p className="text-sm">운영자, 매니저, 스태프가 이유를 적고 관리합니다.</p>
-          {bans.map((ban) => (
-            <article key={ban.id} className="border-t border-[#f0e6da] pt-3 text-sm">
-              <p>{ban.name || '이름 없음'} · {ban.email || '-'} · {ban.phone || '-'}</p>
-              <p className="whitespace-pre-wrap">이유: {ban.reason}</p>
-              <button type="button" onClick={() => lift(ban.id)} className="text-xs text-[#8a5a32]">제한 해제</button>
+          {bans.map((item) => (
+            <article key={item.id} className="border-t border-[#f0e6da] pt-3 text-sm">
+              <p>{item.name || '이름 없음'} · {item.email || '-'} · {item.phone || '-'}</p>
+              <p className="whitespace-pre-wrap">이유: {item.reason}</p>
+              <button type="button" onClick={() => lift(item.id)} className="text-xs text-[#8a5a32]">제한 해제</button>
             </article>
           ))}
           {bans.length === 0 && <p className="text-sm">올린 사람이 없습니다.</p>}
