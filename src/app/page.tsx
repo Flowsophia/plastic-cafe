@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { useI18n } from '@/lib/i18n'
 
@@ -10,6 +11,14 @@ const fieldsKo = ['수지·소재', '성형·가공', '코팅·라미', '재활�
 const fieldsEn = ['Resins', 'Processing', 'Coating and lamination', 'Recycling', 'Molds and equipment']
 const calcKo = ['코어 치수', '수지·라미 두께', '코팅', '권취 길이와 지름']
 const calcEn = ['Core size', 'Resin and laminate', 'Coating', 'Roll length and diameter']
+const equipmentPhotos = [
+  {file:'macchi-r-pod-flex.webp', width:1600, height:1528, maker:'Macchi', name:'R-POD FLEX', ko:'재생원료 블로운 필름 라인', en:'Recycled-resin blown film line', source:'https://www.pactivekorea.com/sub322.html'},
+  {file:'syncro-blown-film.webp', width:1553, height:1540, maker:'Syncro', name:'Blown Film Process', ko:'블로운 필름 공정 시스템', en:'Blown film process system', source:'https://www.pactivekorea.com/sub323.html'},
+  {file:'hildebrand-pilot.png', width:659, height:547, maker:'Hildebrand', name:'Web Cleaning Pilot', ko:'웹 클리닝·정전기 제어 파일럿', en:'Web cleaning and static control pilot', source:'https://www.pactivekorea.com/sub318.html'},
+  {file:'delcom-20j3-hybrid.webp', width:1500, height:750, maker:'Delcom', name:'20J3 Hybrid', ko:'비접촉 박막 계측기', en:'Non-contact thin-film measurement', source:'https://www.pactivekorea.com/sub305.html'},
+  {file:'tcs-cooling.webp', width:487, height:236, maker:'Rex Materials', name:'TCS Cooling', ko:'압출 배럴 공랭 열제어', en:'Extrusion barrel air cooling', source:'https://www.pactivekorea.com/sub313.html'}
+] as const
+
 type NewsRow = { id: string; title: string; title_ko?: string | null; audience?: string | null }
 type Visit = { id: string; visited_at: string; ip: string | null; country_header: string | null; city: string | null; referrer: string | null; timezone: string | null }
 
@@ -197,6 +206,30 @@ export default function Home() {
         )}
       </section>
 
+      <section className="pc-equipment pc-wide" aria-labelledby="pc-equipment-title">
+        <div className="pc-equipment-head">
+          <h2 id="pc-equipment-title">{ko ? '산업 기술 갤러리' : 'Industrial technology gallery'}</h2>
+          <p>{ko ? '소재에서 생산 공정, 측정과 열제어까지' : 'From materials to processes, measurement and thermal control'}</p>
+        </div>
+        <div className="pc-equipment-grid">
+          {equipmentPhotos.map(photo => (
+            <a className="pc-equipment-card" href={photo.source} key={photo.file} target="_blank" rel="noopener noreferrer">
+              <div className="pc-equipment-photo">
+                <Image src={'/pactive/' + photo.file} width={photo.width} height={photo.height}
+                  alt={photo.maker + ' ' + (ko ? photo.ko : photo.en)} loading="lazy" unoptimized />
+              </div>
+              <div className="pc-equipment-label">
+                <p className="pc-equipment-maker">{photo.maker}</p>
+                <h3>{photo.name}</h3>
+                <p>{ko ? photo.ko : photo.en}</p>
+                <span className="pc-equipment-link">{ko ? '원본 제품 보기' : 'View source'} <span aria-hidden="true">↗</span></span>
+              </div>
+            </a>
+          ))}
+        </div>
+        <p className="pc-equipment-credit">{ko ? '이미지 출처: Pactive Korea 및 해당 제조사' : 'Image source: Pactive Korea and respective manufacturers'}</p>
+      </section>
+
       <section className="pc-panel">
         <h2 className="pc-panel-title">{ko ? '계산기' : 'Calculator'}</h2>
         <div className="pc-tags">{(ko ? calcKo : calcEn).map((name) => <span key={name} className="pc-tag">{name}</span>)}</div>
@@ -252,6 +285,24 @@ export default function Home() {
 .pc-home .pc-dark-action{background:#1c3033;color:#fff;margin-top:8px}
 .pc-home .pc-dark-action:hover{background:#314a4b}
 @media(max-width:680px){.pc-home{grid-template-columns:1fr;gap:1px}.pc-home .pc-hero{grid-template-columns:1fr;min-height:0}.pc-home .pc-hero-image{min-height:210px;background-position:28% center}.pc-home .pc-hero-copy{padding:26px 24px 30px}.pc-home .pc-brand{margin-bottom:12px}.pc-home .pc-hero h1{font-size:30px}.pc-home .pc-intro{margin-top:13px}.pc-home .pc-action{margin-top:18px}.pc-home .pc-time{grid-template-columns:1fr 1.6fr;gap:5px 14px;padding:19px 18px}.pc-home .pc-machine{padding-left:15px}.pc-home .pc-clock{font-size:26px}.pc-home .pc-topics{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-home .pc-topic{padding:17px 15px}.pc-home .pc-panel{padding:20px 18px}.pc-home .pc-news{grid-template-columns:1fr;gap:14px}.pc-home .pc-panel-title{font-size:19px}}
+.pc-home .pc-equipment{background:#f1f3f4;padding:28px 26px 22px;min-width:0}
+.pc-home .pc-equipment-head{border-bottom:2px solid #1b3446;padding-bottom:14px;margin-bottom:18px}
+.pc-home .pc-equipment-head h2{font-size:clamp(20px,3vw,26px);color:#1b3446;letter-spacing:-.04em;font-weight:750}
+.pc-home .pc-equipment-head p{font-size:13px;color:#576872;margin-top:4px;word-break:keep-all}
+.pc-home .pc-equipment-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.pc-home .pc-equipment-card{grid-column:span 2;display:flex;flex-direction:column;background:#fff;border:1px solid #d9dfe2;min-width:0;color:#172b3b;text-decoration:none;overflow:hidden}
+.pc-home .pc-equipment-card:nth-child(n+4){grid-column:span 3}
+.pc-home .pc-equipment-card:hover{border-color:#b66a50}
+.pc-home .pc-equipment-photo{height:180px;background:#fff;display:flex;align-items:center;justify-content:center;padding:12px;border-bottom:1px solid #e5e9ec}
+.pc-home .pc-equipment-photo img{display:block;max-width:100%;width:100%;height:100%;object-fit:contain}
+.pc-home .pc-equipment-label{padding:15px 16px;flex:1;display:flex;flex-direction:column;align-items:flex-start}
+.pc-home .pc-equipment-label .pc-equipment-maker{font-size:11px;color:#a64d37;font-weight:750;letter-spacing:.04em}
+.pc-home .pc-equipment-label h3{font-size:17px;font-weight:750;line-height:1.3;margin:5px 0;overflow-wrap:anywhere}
+.pc-home .pc-equipment-label>p:not(.pc-equipment-maker){font-size:12px;color:#586875;word-break:keep-all}
+.pc-home .pc-equipment-link{display:block;color:#214e65;font-size:12px;font-weight:700;padding-top:12px;margin-top:auto}
+.pc-home .pc-equipment-credit{color:#53646e;font-size:11px;margin-top:12px}
+@media(max-width:680px){.pc-home .pc-equipment{padding:20px 15px}.pc-home .pc-equipment-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.pc-home .pc-equipment-card,.pc-home .pc-equipment-card:nth-child(n+4){grid-column:span 1}.pc-home .pc-equipment-card:last-child{grid-column:1/-1}.pc-home .pc-equipment-photo{height:145px;padding:8px}.pc-home .pc-equipment-label{padding:12px}.pc-home .pc-equipment-label h3{font-size:15px}}
+@media(max-width:340px){.pc-home .pc-equipment-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.pc-home *{transition:none!important}}
 `}</style>
     </div>
