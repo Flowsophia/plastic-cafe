@@ -119,95 +119,141 @@ export default function Home() {
       ]
 
   return (
-    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
-      <section className="grid gap-5 rounded-2xl bg-[#173a54] p-5 text-white shadow-sm sm:p-7 md:col-span-2 md:grid-cols-[1.35fr_1fr] md:items-center">
-        <div className="min-w-0">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-[#b9d8eb]">Plastic Cafe</p>
-          <h1 className="mb-4 text-2xl font-bold leading-tight sm:text-3xl">{ko ? '플라스틱을 이야기하는 자리' : 'A place to talk about plastics'}</h1>
-          <p className="mb-6 leading-7 text-[#e3edf4]">{t.intro1}<br />{t.intro2}</p>
-          <a href={href('/posts')} className="inline-block rounded-lg bg-white px-5 py-2.5 font-semibold text-[#173a54] transition hover:bg-[#e4eff7] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{loggedIn ? t.board : ko ? '로그인하고 보기' : 'Log in to read'}</a>
+    <div className="pc-home">
+      <section className="pc-hero">
+        <div className="pc-hero-image" role="img" aria-label={ko ? '투명 수지 원료' : 'Transparent resin material'}>
+          <span className="pc-photo-credit">Pactive Korea</span>
         </div>
-        {/* Reserved visual area. No external or embedded image before reuse permission. */}
-        <div className="flex min-h-28 items-end justify-end rounded-xl border border-[#7d9aae] bg-[#224963] p-3 sm:min-h-40">
-          <span className="text-xs text-[#d6e5ef]">Pactive Korea</span>
+        <div className="pc-hero-copy">
+          <p className="pc-brand">Plastic Cafe</p>
+          <h1>{ko ? '플라스틱을 이야기하는 자리' : 'A place to talk about plastics'}</h1>
+          <p className="pc-intro">{t.intro1}<br />{t.intro2}</p>
+          <a href={href('/posts')} className="pc-action">{loggedIn ? t.board : ko ? '로그인하고 보기' : 'Log in to read'} <span aria-hidden="true">→</span></a>
         </div>
       </section>
 
-      <section className="rounded-xl border border-[#d3e1eb] bg-[#edf4f8]/95 p-5 shadow-sm md:col-span-2 sm:p-6">
-        <p className="text-xs font-medium tracking-widest text-[#315d7c]">{zone || 'LOCAL'}</p>
-        <h2 className="text-2xl font-semibold mt-1">{clock || '--:--'}</h2>
-        <p className="mt-1 text-sm text-[#435b6e]">{ko ? '브라우저가 알려 준 시각입니다. 이름과 메일은 알 수 없습니다.' : 'This is the time reported by the browser. Name and email are not known.'}</p>
-        <div className="mt-4 rounded-lg border border-[#d9e4ec] bg-white p-4">
-          <p className="text-sm font-medium text-[#315d7c]">{ko ? '이 시각의 설비' : 'The machine for this hour'}</p>
-          <h3 className="text-xl font-semibold mt-1">{machine.name}</h3>
-          <p className="mt-2 leading-7 text-sm">{machine.text}</p>
+      <section className="pc-time">
+        <p className="pc-zone">{zone || 'LOCAL'}</p>
+        <h2 className="pc-clock">{clock || '--:--'}</h2>
+        <p className="pc-small">{ko ? '브라우저가 알려 준 시각입니다. 이름과 메일은 알 수 없습니다.' : 'This is the time reported by the browser. Name and email are not known.'}</p>
+        <div className="pc-machine">
+          <p className="pc-kicker">{ko ? '이 시각의 설비' : 'The machine for this hour'}</p>
+          <h3 className="pc-machine-title">{machine.name}</h3>
+          <p className="pc-body">{machine.text}</p>
         </div>
-        <p className="mt-3 text-xs text-[#435b6e]">{ko ? '들어온 경로, 나라, IP는 운영 기록으로만 남습니다.' : 'Path, country, and IP are kept only as an operating record.'}</p>
+        <p className="pc-privacy">{ko ? '들어온 경로, 나라, IP는 운영 기록으로만 남습니다.' : 'Path, country, and IP are kept only as an operating record.'}</p>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 md:col-span-2">
+      <section className="pc-topics">
         {topics.map(([name, text]) => (
-          <article key={name} className="rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm">
-            <h2 className="border-l-4 border-[#23678d] pl-2 font-semibold text-[#173a54]">{name}</h2>
-            <p className="mt-2 text-sm leading-7">{text}</p>
+          <article key={name} className="pc-topic">
+            <h2 className="pc-topic-title">{name}</h2>
+            <p className="pc-body">{text}</p>
           </article>
         ))}
       </section>
 
       {isAdmin && (
-        <section className="rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm md:col-span-2 sm:p-6">
-          <h2 className="mb-3 border-l-4 border-[#23678d] pl-2 font-semibold text-[#173a54]">{ko ? '들어온 기록' : 'Visits'}</h2>
-          {visits.length === 0 && <p className="text-sm">{ko ? '아직 없습니다. 시크릿 창으로 첫 화면을 한 번 열면 남습니다.' : 'None yet. Open the home page once in a private window.'}</p>}
+        <section className="pc-panel pc-wide">
+          <h2 className="pc-panel-title">{ko ? '들어온 기록' : 'Visits'}</h2>
+          {visits.length === 0 && <p className="pc-note">{ko ? '아직 없습니다. 시크릿 창으로 첫 화면을 한 번 열면 남습니다.' : 'None yet. Open the home page once in a private window.'}</p>}
           {visits.map((visit) => (
-            <p key={visit.id} className="break-words border-b border-[#e1e9ef] py-2 text-sm">
+            <p key={visit.id} className="pc-list-row">
               {new Date(visit.visited_at).toLocaleString(ko ? 'ko-KR' : 'en-GB')} · {visit.country_header || '-'} {visit.city || ''} · {visit.ip || '-'}
               <br />
-              <span className="text-xs text-[#435b6e]">{visit.timezone || '-'} · {visit.referrer || (ko ? '주소 직접 입력' : 'direct')}</span>
+              <span className="pc-small">{visit.timezone || '-'} · {visit.referrer || (ko ? '주소 직접 입력' : 'direct')}</span>
             </p>
           ))}
         </section>
       )}
 
-      <section className="min-w-0 rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm sm:p-6">
-        <h2 className="mb-3 border-l-4 border-[#23678d] pl-2 font-semibold text-[#173a54]">{ko ? '알림' : 'Notices'}</h2>
-        {(ko ? noticesKo : noticesEn).map((item) => <p key={item} className="text-sm mb-2">{item}</p>)}
+      <section className="pc-panel">
+        <h2 className="pc-panel-title">{ko ? '알림' : 'Notices'}</h2>
+        {(ko ? noticesKo : noticesEn).map((item) => <p key={item} className="pc-note">{item}</p>)}
       </section>
 
-      <section className="min-w-0 rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm sm:p-6">
-        <h2 className="mb-3 border-l-4 border-[#23678d] pl-2 font-semibold text-[#173a54]">{t.board}</h2>
-        <div className="flex gap-2 mb-4 flex-wrap">{boards.map((name) => <span key={name} className="rounded-md border border-[#d9e4ec] bg-[#f4f8fa] px-3 py-1 text-sm text-[#31566f]">{name}</span>)}</div>
-        {posts.map((title) => <a key={title} href={href('/posts')} className="block break-words border-b border-[#e1e9ef] py-2 text-sm hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[#23678d]">{title}</a>)}
+      <section className="pc-panel">
+        <h2 className="pc-panel-title">{t.board}</h2>
+        <div className="pc-tags">{boards.map((name) => <span key={name} className="pc-tag">{name}</span>)}</div>
+        {posts.map((title) => <a key={title} href={href('/posts')} className="pc-list-link">{title}</a>)}
       </section>
 
-      <section className="grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm sm:p-6 md:col-span-2 md:grid-cols-2">
-        <h2 className="border-l-4 border-[#23678d] pl-2 text-lg font-semibold text-[#173a54] md:col-span-2">{ko ? '뉴스' : 'News'}</h2>
-        {!loggedIn && <p className="text-sm md:col-span-2">{ko ? '관리자 뉴스와 전문가 뉴스는 로그인 후 보입니다.' : 'Admin and expert news appear after login.'}</p>}
+      <section className="pc-panel pc-news pc-wide">
+        <h2 className="pc-panel-title pc-wide">{ko ? '뉴스' : 'News'}</h2>
+        {!loggedIn && <p className="pc-note pc-wide">{ko ? '관리자 뉴스와 전문가 뉴스는 로그인 후 보입니다.' : 'Admin and expert news appear after login.'}</p>}
         {loggedIn && (
           <>
-            <div className="min-w-0 rounded-lg border border-[#d9e4ec] bg-[#f8fafc] p-4">
-              <h3 className="mb-2 font-semibold text-[#173a54]">{ko ? '관리자 뉴스' : 'Admin news'}</h3>
-              {adminNews.map((row) => <a key={row.id} href={'/news/' + row.id} className="block break-words border-b border-[#e1e9ef] py-2 text-sm hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[#23678d]">{shownTitle(row, lang)}</a>)}
-              {adminNews.length === 0 && <p className="text-sm">{ko ? '아직 없습니다.' : 'None yet.'}</p>}
+            <div className="pc-news-column">
+              <h3 className="pc-news-title">{ko ? '관리자 뉴스' : 'Admin news'}</h3>
+              {adminNews.map((row) => <a key={row.id} href={'/news/' + row.id} className="pc-list-link">{shownTitle(row, lang)}</a>)}
+              {adminNews.length === 0 && <p className="pc-note">{ko ? '아직 없습니다.' : 'None yet.'}</p>}
             </div>
-            <div className="min-w-0 rounded-lg border border-[#d9e4ec] bg-[#f8fafc] p-4">
-              <h3 className="mb-2 font-semibold text-[#173a54]">{ko ? '전문가 뉴스' : 'Expert news'}</h3>
-              {expertNews.map((row) => <a key={row.id} href={'/news/' + row.id} className="block break-words border-b border-[#e1e9ef] py-2 text-sm hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[#23678d]">{shownTitle(row, lang)}</a>)}
-              {expertNews.length === 0 && <p className="text-sm">{ko ? '아직 없습니다.' : 'None yet.'}</p>}
+            <div className="pc-news-column">
+              <h3 className="pc-news-title">{ko ? '전문가 뉴스' : 'Expert news'}</h3>
+              {expertNews.map((row) => <a key={row.id} href={'/news/' + row.id} className="pc-list-link">{shownTitle(row, lang)}</a>)}
+              {expertNews.length === 0 && <p className="pc-note">{ko ? '아직 없습니다.' : 'None yet.'}</p>}
             </div>
           </>
         )}
       </section>
 
-      <section className="min-w-0 rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm sm:p-6">
-        <h2 className="mb-3 border-l-4 border-[#23678d] pl-2 font-semibold text-[#173a54]">{ko ? '계산기' : 'Calculator'}</h2>
-        <div className="flex flex-wrap gap-2 mb-4">{(ko ? calcKo : calcEn).map((name) => <span key={name} className="rounded-md border border-[#d9e4ec] bg-[#f4f8fa] px-3 py-1 text-sm text-[#31566f]">{name}</span>)}</div>
-        <a href={href('/calc')} className="inline-block rounded-lg bg-[#173a54] px-5 py-2.5 font-semibold text-white transition hover:bg-[#245d80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23678d]">{loggedIn ? (ko ? '계산기 열기' : 'Open calculator') : (ko ? '가입하고 계산기 보기' : 'Join to use the calculator')}</a>
+      <section className="pc-panel">
+        <h2 className="pc-panel-title">{ko ? '계산기' : 'Calculator'}</h2>
+        <div className="pc-tags">{(ko ? calcKo : calcEn).map((name) => <span key={name} className="pc-tag">{name}</span>)}</div>
+        <a href={href('/calc')} className="pc-action pc-dark-action">{loggedIn ? (ko ? '계산기 열기' : 'Open calculator') : (ko ? '가입하고 계산기 보기' : 'Join to use the calculator')}</a>
       </section>
 
-      <section className="min-w-0 rounded-xl border border-[#d9e4ec] bg-white/95 p-5 shadow-sm sm:p-6">
-        <h2 className="mb-3 border-l-4 border-[#23678d] pl-2 font-semibold text-[#173a54]">{ko ? '전문가 분야' : 'Expert fields'}</h2>
-        <div className="grid grid-cols-2 gap-2">{(ko ? fieldsKo : fieldsEn).map((name) => <a key={name} href={href('/experts')} className="min-w-0 break-words rounded-lg border border-[#d9e4ec] bg-[#f4f8fa] px-3 py-3 text-sm text-[#31566f] transition hover:bg-[#e7f0f6] focus-visible:outline-2 focus-visible:outline-[#23678d]">{name}</a>)}</div>
+      <section className="pc-panel">
+        <h2 className="pc-panel-title">{ko ? '전문가 분야' : 'Expert fields'}</h2>
+        <div className="pc-field-grid">{(ko ? fieldsKo : fieldsEn).map((name) => <a key={name} href={href('/experts')} className="pc-field">{name}</a>)}</div>
       </section>
+      <style>{`.pc-home{--pc-ink:#17232a;--pc-muted:#5d676a;--pc-line:#dedfd9;--pc-warm:#c55a3d;position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--pc-line);color:var(--pc-ink);font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;line-height:1.65;box-shadow:0 0 0 1px var(--pc-line);margin:0 auto;max-width:992px}
+.pc-home::before{content:"";position:fixed;inset:0;background:#eaece8;z-index:-1;pointer-events:none}
+.pc-home h1,.pc-home h2,.pc-home h3,.pc-home p{margin:0}
+.pc-home .pc-wide,.pc-home .pc-hero,.pc-home .pc-time,.pc-home .pc-topics{grid-column:1/-1}
+.pc-home .pc-hero{display:grid;grid-template-columns:1.13fr 1fr;min-height:330px;background:#18292d;color:#fff;overflow:hidden}
+.pc-home .pc-hero-image{position:relative;min-height:330px;background:#a9aeaf url('/plastic-resin.jpg') 28% center/cover no-repeat}
+.pc-home .pc-photo-credit{position:absolute;bottom:12px;left:14px;font-size:10px;letter-spacing:.08em;background:#17232a9c;color:#fff;padding:3px 7px}
+.pc-home .pc-hero-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:40px 36px}
+.pc-home .pc-brand{font-size:13px;letter-spacing:.09em;font-weight:700;color:#f1a28b;margin-bottom:18px}
+.pc-home .pc-hero h1{font-weight:750;font-size:clamp(26px,3.2vw,38px);letter-spacing:-.045em;line-height:1.26;word-break:keep-all}
+.pc-home .pc-intro{font-size:14px;color:#d8dfdb;line-height:1.8;margin-top:18px;word-break:keep-all}
+.pc-home .pc-action{display:inline-flex;align-items:center;gap:24px;background:#f8f7f0;color:#1a2b2e;padding:11px 17px;font-size:13px;font-weight:700;text-decoration:none;margin-top:24px}
+.pc-home .pc-action:hover{background:#f1c8b8}
+.pc-home .pc-action:focus-visible,.pc-home a:focus-visible{outline:2px solid #bd603f;outline-offset:3px}
+.pc-home .pc-time{display:grid;grid-template-columns:170px 1fr;gap:4px 27px;align-items:start;padding:22px 28px;background:#f6f6f2}
+.pc-home .pc-zone{grid-column:1;font-size:10px;letter-spacing:.12em;font-weight:700;color:var(--pc-muted)}
+.pc-home .pc-clock{grid-column:1;grid-row:2;font-size:30px;line-height:1.1;font-weight:690;font-variant-numeric:tabular-nums}
+.pc-home .pc-time>.pc-small{grid-column:1;grid-row:3}
+.pc-home .pc-machine{grid-column:2;grid-row:1/4;border-left:1px solid var(--pc-line);padding-left:27px}
+.pc-home .pc-kicker{font-size:11px;color:var(--pc-warm);font-weight:700}
+.pc-home .pc-machine-title{font-size:18px;font-weight:700;margin:3px 0}
+.pc-home .pc-body{font-size:13px;line-height:1.8;color:var(--pc-muted);margin-top:7px;word-break:keep-all;overflow-wrap:anywhere}
+.pc-home .pc-small,.pc-home .pc-privacy{font-size:11px;color:var(--pc-muted);line-height:1.65}
+.pc-home .pc-privacy{grid-column:1/-1;margin-top:8px}
+.pc-home .pc-topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--pc-line)}
+.pc-home .pc-topic,.pc-home .pc-panel{background:#fff;padding:24px 26px;min-width:0}
+.pc-home .pc-topic{padding:21px 19px;border-top:2px solid #b86a52}
+.pc-home .pc-topic-title{font-size:17px;font-weight:700;letter-spacing:-.025em}
+.pc-home .pc-panel-title{font-size:20px;font-weight:700;margin-bottom:15px;letter-spacing:-.035em;border-bottom:1px solid var(--pc-line);padding-bottom:10px}
+.pc-home .pc-note,.pc-home .pc-list-row{font-size:13px;color:var(--pc-muted);line-height:1.8;overflow-wrap:anywhere}
+.pc-home .pc-note+.pc-note{margin-top:5px}
+.pc-home .pc-list-row,.pc-home .pc-list-link{display:block;padding:10px 0;border-bottom:1px solid var(--pc-line);overflow-wrap:anywhere}
+.pc-home .pc-list-link{font-size:14px;color:var(--pc-ink);text-decoration:none}
+.pc-home .pc-list-link:hover,.pc-home .pc-field:hover{color:var(--pc-warm)}
+.pc-home .pc-tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.pc-home .pc-tag{font-size:12px;background:#f3f4ef;padding:6px 10px;color:#46565a}
+.pc-home .pc-news{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;background:#fafaf6}
+.pc-home .pc-news .pc-panel-title{border-bottom:2px solid #314a4b}
+.pc-home .pc-news-column{min-width:0}
+.pc-home .pc-news-title{font-size:14px;font-weight:700;color:var(--pc-warm);margin-bottom:6px}
+.pc-home .pc-field-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.pc-home .pc-field{font-size:13px;padding:9px 11px;border:1px solid var(--pc-line);text-decoration:none;overflow-wrap:anywhere}
+.pc-home .pc-dark-action{background:#1c3033;color:#fff;margin-top:8px}
+.pc-home .pc-dark-action:hover{background:#314a4b}
+@media(max-width:680px){.pc-home{grid-template-columns:1fr;gap:1px}.pc-home .pc-hero{grid-template-columns:1fr;min-height:0}.pc-home .pc-hero-image{min-height:210px;background-position:28% center}.pc-home .pc-hero-copy{padding:26px 24px 30px}.pc-home .pc-brand{margin-bottom:12px}.pc-home .pc-hero h1{font-size:30px}.pc-home .pc-intro{margin-top:13px}.pc-home .pc-action{margin-top:18px}.pc-home .pc-time{grid-template-columns:1fr 1.6fr;gap:5px 14px;padding:19px 18px}.pc-home .pc-machine{padding-left:15px}.pc-home .pc-clock{font-size:26px}.pc-home .pc-topics{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-home .pc-topic{padding:17px 15px}.pc-home .pc-panel{padding:20px 18px}.pc-home .pc-news{grid-template-columns:1fr;gap:14px}.pc-home .pc-panel-title{font-size:19px}}
+@media(prefers-reduced-motion:reduce){.pc-home *{transition:none!important}}
+`}</style>
     </div>
   )
 }
