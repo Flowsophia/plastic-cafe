@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useParams } from 'next/navigation'
 import { useI18n } from '@/lib/i18n'
+import { editorialFromNote, safeSource } from '@/lib/news-editorial'
 
 type Row = { id: string; title: string; title_ko?: string | null; published_on?: string; source_name?: string | null; source_url?: string | null; country?: string | null; topic?: string | null; summary?: string | null }
 type LinkItem = { title: string; note: string; url: string }
@@ -71,12 +72,15 @@ export default function NewsDetailPage() {
   const newer = index > 0 ? pool[index - 1] : null
   const older = index >= 0 && index < pool.length - 1 ? pool[index + 1] : null
   const sameKind = around.filter((item) => kindOf(item.title_ko || item.title) === kind).slice(0, 4)
-  const summary = row.summary?.trim() || ''
-  // Only stored editorial notes are shown. Never create article-specific claims from a title.
-  const collectedOnly = !summary || summary.includes('관리자 검토용 제목과 링크입니다. 기사 본문은 저장하지 않았습니다.') || summary.startsWith('세계 동향 ·')
-  const context = summary.startsWith('세계 동향 ·')
-  const noteMatchesLanguage = ko ? /[가-힣]/.test(summary) : !/[가-힣]/.test(summary)
-  const hasNote = !collectedOnly && noteMatchesLanguage
+  const {sections, collected: collectedOnly, context} = editorialFromNote(row.summary)
+  const source = safeSource(row.source_url)
+  const sectionsToShow = [
+    {key:'analysis', title:ko?'1. 기사 해설':'1. Detailed analysis', text:sections.analysis, missing:ko?'원문 검토 후 상세 해설을 등록합니다.':'Detailed analysis pending source review.'},
+    {key:'background', title:ko?'2. 배경':'2. Background', text:sections.background, missing:ko?'산업 구조와 이전 동향에 관한 검증 자료가 아직 없습니다.':'Verified industry background is unavailable.'},
+    {key:'causes', title:ko?'3. 원인':'3. Causes', text:sections.causes, missing:ko?'확인된 원인과 추정 원인을 분리해 검토해야 합니다.':'Confirmed causes and hypotheses require review.'},
+    {key:'outlook', title:ko?'4. 이후 예상되는 가능성':'4. Outlook', text:sections.outlook, missing:ko?'향후 전망은 근거와 전제 조건을 확인한 뒤 작성합니다.':'Outlook requires evidence and explicit assumptions.'},
+    {key:'related', title:ko?'5. 관련 분야':'5. Related fields', text:sections.related, missing:row.topic ? (ko?'수집 분류: ':'Collection category: ')+row.topic : (ko?'분야 미확인':'Category unverified')},
+  ]
   const more = references(kind)
   const pastLinks = [
     { title: ko ? '이 제목의 과거 기사' : 'Search earlier reports', url: 'https://news.google.com/search?hl=ko&gl=KR&ceid=KR:ko&q=' + q },
@@ -95,9 +99,24 @@ export default function NewsDetailPage() {
         <p className="text-sm font-semibold text-[#a24d36]">{context ? (ko ? '세계 동향 · 참고 자료' : 'Global context · reference') : (ko ? '산업 뉴스' : 'Industry news')} · {row.country || '—'} · {row.topic || '—'}</p>
         <h1 className="font-bold mt-3">{title}</h1>
         <p className="pc-meta">{row.source_name || (ko ? '출처 미상' : 'Unknown source')} · {row.published_on ? (ko ? '저장 날짜 ' : 'Stored date ') + row.published_on : (ko ? '날짜 미확인' : 'Date unverified')}</p>
-        {row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="pc-source">{ko ? '원문 기사 읽기' : 'Read original'}</a>}
-        <h2>{ko ? '기사 해설' : 'Editorial note'}</h2>
-        {hasNote ? <p className="pc-article-copy">{summary}</p> : <div className="pc-article-status">{collectedOnly ? (ko ? '현재 저장된 자료는 제목과 출처 링크입니다. 원문을 검토한 기사별 해설은 아직 작성되지 않았습니다.' : 'Only the headline and source link are stored. An article-specific editorial note has not yet been prepared.') : (ko ? '이 자료에는 한국어 해설이 아직 등록되지 않았습니다.' : 'An English editorial note has not yet been registered.')}</div>}
+        {source && <a href={source} target="_blank" rel="noreferrer" className="pc-source">{ko ? '원문 기사 읽기' : 'Read original'}</a>}
+        <section className="pc-editorial-summary">
+          <h2>{ko?'핵심 요약':'Key summary'}</h2>
+          {sections.summary ? <p className="pc-article-copy">{sections.summary}</p> : <p className="pc-article-status">{ko?'검증된 요약이 아직 없습니다. 원문 링크에서 내용을 확인해 주세요.':'No verified summary is available. Read the original source.'}</p>}
+          {!collectedOnly && <p className="pc-meta">{ko?'기존 작성자가 남긴 메모입니다. 별도의 전문가 검증 여부는 확인되지 않았습니다.':'Existing author note; independent expert review has not been verified.'}</p>}
+        </section>
+        <nav className="pc-editorial-nav" aria-label={ko?'기사 해설 목차':'Article sections'}>{[...sectionsToShow,{key:'books',title:ko?'6. 참고·추천 도서':'6. Reading'}].map(x=><a key={x.key} href={'#'+x.key}>{x.title}</a>)}</nav>
+        {sectionsToShow.map(item=><section key={item.key} id={item.key} className="pc-editorial-section">
+          <h2>{item.title}</h2>
+          {item.text ? <p className="pc-article-copy">{item.text}</p> : <p className="pc-article-status">{item.missing}</p>}
+          {item.key==='outlook'&&item.text&&<p className="pc-meta">{ko?'전망은 확정된 사실이 아니며 상황에 따라 달라질 수 있습니다.':'Outlook is conditional, not established fact.'}</p>}
+        </section>)}
+        <section id="books" className="pc-editorial-section">
+          <h2>{ko?'6. 참고·추천 도서':'6. References and recommended books'}</h2>
+          {sections.books && <p className="pc-article-copy">{sections.books}</p>}
+          <p className="pc-meta">{ko?'아래는 제목의 분야를 바탕으로 연결한 일반 학습 자료입니다. 해당 기사의 직접 근거 또는 검증된 개별 추천은 아닙니다.':'General reading by headline topic, not direct article evidence or a verified individual recommendation.'}</p>
+          {more.books.map(item=><a className="pc-related-link" key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.title}<span className="block pc-meta">{ko?item.note:''}</span></a>)}
+        </section>
         <section>
           <h2>{ko ? '유사 제목 및 참고 기사' : 'Related headlines'}</h2>
           <p className="pc-meta">{ko ? '제목 키워드를 기준으로 연결된 자료이며, 동일한 사건임을 뜻하지 않습니다.' : 'Related by headline keywords; not necessarily the same event.'}</p>
@@ -108,7 +127,6 @@ export default function NewsDetailPage() {
           <h2>{ko ? '자료 탐색' : 'Further reading'}</h2>
           <details><summary>{ko ? '과거 기사 검색' : 'Search earlier articles'}</summary><div className="flex flex-wrap gap-3 mt-3">{pastLinks.map((item) => <a key={item.title} href={item.url} target="_blank" rel="noreferrer" className="underline text-sm">{item.title}</a>)}</div></details>
           <details><summary>{ko ? '분야별 일반 참고 자료' : 'General background resources'}</summary><p className="mt-2">{ko ? '기사의 직접 근거가 아니라 별도 조사에 활용할 수 있는 자료입니다.' : 'General research resources, not direct evidence for this article.'}</p><div className="mt-3 space-y-3">{more.docs.map((item) => <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="block underline text-sm">{item.title}</a>)}</div></details>
-          <details><summary>{ko ? '관련 도서 검색' : 'Book search'}</summary><div className="mt-3 space-y-3">{more.books.map((item) => <a key={item.title} href={item.url} target="_blank" rel="noreferrer" className="block underline text-sm">{item.title}</a>)}</div></details>
         </section>
         <p className="pc-meta">{ko ? '수정·삭제 문의: asiafield@msn.com' : 'Corrections or removal requests: asiafield@msn.com'}</p>
       </article>
